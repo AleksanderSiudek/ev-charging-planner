@@ -1,0 +1,31 @@
+import { describe, it, expect, vi } from 'vitest';
+import { render, screen } from '@testing-library/react';
+import EnergyPieChart from './EnergyPieChart';
+import type { DayMixDto } from '../types';
+
+vi.mock('react-chartjs-2', () => ({
+  Pie: () => <div data-testid="pie-chart" />,
+}));
+
+const day: DayMixDto = {
+  date: '2024-01-15',
+  fuelAverages: { wind: 30, gas: 40, nuclear: 30 },
+  cleanEnergyPercentage: 60,
+};
+
+describe('EnergyPieChart', () => {
+  it('renders the day label for index 0 as "Dziś"', () => {
+    render(<EnergyPieChart day={day} index={0} />);
+    expect(screen.getByText('Dziś')).toBeInTheDocument();
+  });
+
+  it('shows the clean energy percentage rounded to one decimal', () => {
+    render(<EnergyPieChart day={day} index={1} />);
+    expect(screen.getByText('60.0%')).toBeInTheDocument();
+  });
+
+  it('falls back to the raw date when index is outside 0-2', () => {
+    render(<EnergyPieChart day={day} index={5} />);
+    expect(screen.getByRole('heading', { name: day.date })).toBeInTheDocument();
+  });
+});

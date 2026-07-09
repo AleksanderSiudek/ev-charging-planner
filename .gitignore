@@ -1,0 +1,16 @@
+# Backend (Maven/Java)
+backend/target/
+*.class
+
+# Frontend (Node/Vite)
+frontend/node_modules/
+frontend/dist/
+frontend/dist-ssr/
+*.local
+
+# IDE
+.idea/
+*.iml
+
+# OS
+.DS_Store

@@ -1,0 +1,23 @@
+services:
+  # Backend: Docker Web Service
+  - type: web
+    name: energy-mix-backend
+    runtime: docker
+    dockerfilePath: ./backend/Dockerfile
+    # Render automatycznie ustawia PORT=10000, Spring Boot używa server.port=8080.
+    # Nadpisujemy przez zmienną środowiskową żeby pasowało do Render.
+    envVars:
+      - key: SERVER_PORT
+        value: 10000
+
+  # Frontend: Static Site (darmowy, szybki CDN)
+  - type: web
+    name: energy-mix-frontend
+    runtime: static
+    buildCommand: cd frontend && npm ci && npm run build
+    staticPublishPath: ./frontend/dist
+    envVars:
+      # URL backendu wstawiamy w czasie budowania (Vite bake-uje zmienne env do JS)
+      # Po deployu backendu skopiuj tu jego URL z Render dashboardu.
+      - key: VITE_API_URL
+        value: https://energy-mix-backend.onrender.com
