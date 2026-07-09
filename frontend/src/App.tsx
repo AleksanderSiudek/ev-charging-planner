@@ -13,7 +13,7 @@ export default function App() {
   useEffect(() => {
     fetchEnergyMix()
       .then(setDays)
-      .catch(err => setError(err instanceof Error ? err.message : 'Błąd połączenia'))
+      .catch(err => setError(err instanceof Error ? err.message : 'Connection error'))
       .finally(() => setLoading(false));
   }, []);
 
@@ -21,12 +21,12 @@ export default function App() {
     <div className="app">
       <header>
         <h1>UK Energy Mix</h1>
-        <p>Miks energetyczny Wielkiej Brytanii — dane z Carbon Intensity API</p>
+        <p>UK electricity generation mix — data from the Carbon Intensity API</p>
       </header>
 
       <main>
-        {loading && <p className="status">Ładowanie danych…</p>}
-        {error   && <p className="status error">Błąd: {error}</p>}
+        {loading && <p className="status">Loading data…</p>}
+        {error   && <p className="status error">Error: {error}</p>}
 
         {!loading && !error && (
           <section className="charts-section">

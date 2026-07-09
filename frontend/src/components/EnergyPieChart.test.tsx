@@ -14,9 +14,9 @@ const day: DayMixDto = {
 };
 
 describe('EnergyPieChart', () => {
-  it('renders the day label for index 0 as "Dziś"', () => {
+  it('renders the day label for index 0 as "Today"', () => {
     render(<EnergyPieChart day={day} index={0} />);
-    expect(screen.getByText('Dziś')).toBeInTheDocument();
+    expect(screen.getByText('Today')).toBeInTheDocument();
   });
 
   it('shows the clean energy percentage rounded to one decimal', () => {

@@ -31,7 +31,10 @@ public class EnergyService {
     public List<DayMixDto> getEnergyMix() {
 
         var today = LocalDate.now(ZoneOffset.UTC);
-        var from = today.atStartOfDay().atOffset(ZoneOffset.UTC);
+        // +1 minute: the Carbon Intensity API treats "from" as an inclusive boundary
+        // and also returns the interval ending exactly at midnight (i.e. the last
+        // interval of the previous day) when "from" is exactly 00:00.
+        var from = today.atStartOfDay().atOffset(ZoneOffset.UTC).plusMinutes(1);
         var to = from.plusDays(2).withHour(23).withMinute(30);
         var periods = client.fetchGeneration(from, to);
 
@@ -59,7 +62,7 @@ public class EnergyService {
     public ChargingWindowDto findOptimalChargingWindow(int durationHours) {
 
         if (durationHours < 1 || durationHours > 6) {
-            throw new IllegalArgumentException("duration hours need be between 1 and 6");
+            throw new IllegalArgumentException("duration hours must be between 1 and 6");
         }
         var now = OffsetDateTime.now(ZoneOffset.UTC);
         int minute;

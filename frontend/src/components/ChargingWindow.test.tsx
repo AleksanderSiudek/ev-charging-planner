@@ -22,7 +22,7 @@ describe('ChargingWindow', () => {
     });
 
     render(<ChargingWindow />);
-    fireEvent.click(screen.getByRole('button', { name: /znajdź okno/i }));
+    fireEvent.click(screen.getByRole('button', { name: /find window/i }));
 
     await waitFor(() => {
       expect(screen.getByText('78.3%')).toBeInTheDocument();
@@ -34,7 +34,7 @@ describe('ChargingWindow', () => {
     mockedFetch.mockRejectedValueOnce(new Error('HTTP 400: Bad Request'));
 
     render(<ChargingWindow />);
-    fireEvent.click(screen.getByRole('button', { name: /znajdź okno/i }));
+    fireEvent.click(screen.getByRole('button', { name: /find window/i }));
 
     await waitFor(() => {
       expect(screen.getByText('HTTP 400: Bad Request')).toBeInTheDocument();
@@ -49,9 +49,9 @@ describe('ChargingWindow', () => {
     });
 
     render(<ChargingWindow />);
-    const input = screen.getByLabelText(/czas ładowania/i);
+    const input = screen.getByLabelText(/charging duration/i);
     fireEvent.change(input, { target: { value: '4' } });
-    fireEvent.click(screen.getByRole('button', { name: /znajdź okno/i }));
+    fireEvent.click(screen.getByRole('button', { name: /find window/i }));
 
     await waitFor(() => expect(mockedFetch).toHaveBeenCalledWith(4));
   });

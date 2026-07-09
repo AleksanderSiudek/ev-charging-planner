@@ -22,7 +22,7 @@ describe('App', () => {
     ]);
 
     render(<App />);
-    expect(screen.getByText(/ładowanie danych/i)).toBeInTheDocument();
+    expect(screen.getByText(/loading data/i)).toBeInTheDocument();
 
     await waitFor(() => {
       expect(screen.getAllByTestId('pie-chart')).toHaveLength(2);
@@ -30,12 +30,12 @@ describe('App', () => {
   });
 
   it('shows an error message when the API call fails', async () => {
-    mockedFetchEnergyMix.mockRejectedValueOnce(new Error('Błąd sieci'));
+    mockedFetchEnergyMix.mockRejectedValueOnce(new Error('Network error'));
 
     render(<App />);
 
     await waitFor(() => {
-      expect(screen.getByText(/błąd sieci/i)).toBeInTheDocument();
+      expect(screen.getByText(/network error/i)).toBeInTheDocument();
     });
   });
 });

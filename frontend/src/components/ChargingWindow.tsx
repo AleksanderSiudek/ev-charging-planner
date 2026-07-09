@@ -3,7 +3,7 @@ import { fetchChargingWindow } from '../api';
 import type { ChargingWindowDto } from '../types';
 
 function formatDateTime(iso: string): string {
-  return new Date(iso).toLocaleString('pl-PL', {
+  return new Date(iso).toLocaleString('en-GB', {
     weekday: 'short', month: 'short', day: 'numeric',
     hour: '2-digit', minute: '2-digit', timeZone: 'UTC',
   }) + ' UTC';
@@ -23,7 +23,7 @@ export default function ChargingWindow() {
       const data = await fetchChargingWindow(hours);
       setResult(data);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Błąd połączenia z API');
+      setError(err instanceof Error ? err.message : 'Failed to connect to the API');
     } finally {
       setLoading(false);
     }
@@ -31,13 +31,13 @@ export default function ChargingWindow() {
 
   return (
     <section className="charging-section">
-      <h2>Optymalne okno ładowania</h2>
+      <h2>Optimal charging window</h2>
       <p className="section-desc">
-        Znajdź przedział czasowy (w ciągu najbliższych 48h) z najwyższym udziałem czystej energii.
+        Find the time window (within the next 48h) with the highest share of clean energy.
       </p>
 
       <form onSubmit={handleSubmit} className="charging-form">
-        <label htmlFor="hours">Czas ładowania (h):</label>
+        <label htmlFor="hours">Charging duration (h):</label>
         <input
           id="hours"
           type="number"
@@ -47,7 +47,7 @@ export default function ChargingWindow() {
           onChange={e => setHours(Number(e.target.value))}
         />
         <button type="submit" disabled={loading}>
-          {loading ? 'Szukam…' : 'Znajdź okno'}
+          {loading ? 'Searching…' : 'Find window'}
         </button>
       </form>
 
@@ -60,11 +60,11 @@ export default function ChargingWindow() {
             <strong>{formatDateTime(result.startDateTime)}</strong>
           </div>
           <div className="result-row">
-            <span>Koniec:</span>
+            <span>End:</span>
             <strong>{formatDateTime(result.endDateTime)}</strong>
           </div>
           <div className="result-row clean">
-            <span>Średnia czysta energia:</span>
+            <span>Average clean energy:</span>
             <strong>{result.averageCleanEnergyPercentage.toFixed(1)}%</strong>
           </div>
         </div>

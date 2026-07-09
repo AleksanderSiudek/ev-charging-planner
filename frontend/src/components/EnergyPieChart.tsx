@@ -17,9 +17,9 @@ const FUEL_COLORS: Record<string, string> = {
 };
 
 const DAY_LABELS: Record<string, string> = {
-  0: 'Dziś',
-  1: 'Jutro',
-  2: 'Pojutrze',
+  0: 'Today',
+  1: 'Tomorrow',
+  2: 'Day after tomorrow',
 };
 
 interface Props {
@@ -68,7 +68,7 @@ export default function EnergyPieChart({ day, index }: Props) {
       <p className="date-label">{day.date}</p>
       <Pie data={data} options={options} />
       <p className="clean-badge" style={{ color: cleanColor }}>
-        ♻ Czysta energia: <strong>{cleanPct}%</strong>
+        ♻ Clean energy: <strong>{cleanPct}%</strong>
       </p>
     </div>
   );

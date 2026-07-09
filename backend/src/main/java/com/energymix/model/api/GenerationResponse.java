@@ -2,5 +2,5 @@ package com.energymix.model.api;
 
 import java.util.List;
 
-// Korzeń odpowiedzi API: {"data": [...lista interwałów...]}
+// Root of the API response: {"data": [...list of intervals...]}
 public record GenerationResponse(List<GenerationPeriod> data) {}

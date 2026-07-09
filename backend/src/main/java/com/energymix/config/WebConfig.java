@@ -9,7 +9,7 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 @Configuration
 public class WebConfig implements WebMvcConfigurer {
 
-    // Pozwala frontendowi (inny port / domena) wywoływać nasze /api/* endpointy
+    // Allows the frontend (different port/domain) to call our /api/* endpoints
     @Override
     public void addCorsMappings(CorsRegistry registry) {
         registry.addMapping("/api/**")
@@ -17,8 +17,8 @@ public class WebConfig implements WebMvcConfigurer {
                 .allowedMethods("GET");
     }
 
-    // RestClient to nowoczesny (Spring 6.1+) synchroniczny klient HTTP.
-    // Wstrzyknięty jako @Bean, żeby wszystkie klasy mogły go reużywać przez DI.
+    // RestClient is the modern (Spring 6.1+) synchronous HTTP client.
+    // Exposed as a @Bean so all classes can reuse it via DI.
     @Bean
     public RestClient restClient() {
         return RestClient.builder()
