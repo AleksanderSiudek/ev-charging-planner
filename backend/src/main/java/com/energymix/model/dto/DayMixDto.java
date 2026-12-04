@@ -1,4 +1,9 @@
 package com.energymix.model.dto;
 
-public record DayMixDto(String date, java.util.Map<String, Double> fuelAverages, double cleanEnergyPercentage) {
+import java.time.LocalDate;
+import java.util.Map;
+
+import com.energymix.model.FuelType;
+
+public record DayMixDto(LocalDate date, Map<FuelType, Double> fuelAverages, double cleanEnergyPercentage) {
 }

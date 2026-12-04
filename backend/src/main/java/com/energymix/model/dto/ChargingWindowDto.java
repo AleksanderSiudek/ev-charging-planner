@@ -1,4 +1,6 @@
 package com.energymix.model.dto;
 
-public record ChargingWindowDto(String startDateTime, String endDateTime, double averageCleanEnergyPercentage) {
+import java.time.Instant;
+
+public record ChargingWindowDto(Instant startDateTime, Instant endDateTime, double averageCleanEnergyPercentage) {
 }
