@@ -1,10 +1,11 @@
 import { ArcElement, Chart as ChartJS, Legend, Tooltip } from 'chart.js';
 import { Pie } from 'react-chartjs-2';
-import type { DayMixDto } from '../types';
+import { FUEL_TYPES } from '../types';
+import type { DayMixDto, FuelType } from '../types';
 
 ChartJS.register(ArcElement, Tooltip, Legend);
 
-const FUEL_COLORS: Record<string, string> = {
+const FUEL_COLORS: Record<FuelType, string> = {
   biomass:  '#22c55e',
   nuclear:  '#8b5cf6',
   hydro:    '#0ea5e9',
@@ -28,13 +29,15 @@ interface Props {
 }
 
 export default function EnergyPieChart({ day, index }: Props) {
-  const fuels = Object.entries(day.fuelAverages).filter(([, v]) => v > 0);
+  const fuels = FUEL_TYPES
+    .map(fuel => ({ fuel, share: day.fuelAverages[fuel] ?? 0 }))
+    .filter(({ share }) => share > 0);
 
   const data = {
-    labels: fuels.map(([fuel]) => fuel),
+    labels: fuels.map(({ fuel }) => fuel),
     datasets: [{
-      data: fuels.map(([, perc]) => perc),
-      backgroundColor: fuels.map(([fuel]) => FUEL_COLORS[fuel] ?? '#d1d5db'),
+      data: fuels.map(({ share }) => share),
+      backgroundColor: fuels.map(({ fuel }) => FUEL_COLORS[fuel]),
       borderWidth: 1,
       borderColor: '#1e293b',
     }],
@@ -66,7 +69,7 @@ export default function EnergyPieChart({ day, index }: Props) {
     <div className="pie-card">
       <h3>{DAY_LABELS[index] ?? day.date}</h3>
       <p className="date-label">{day.date}</p>
-      <Pie data={data} options={options} />
+      <Pie data={data} options={options} role="img" aria-label={`Energy mix for ${day.date}`} />
       <p className="clean-badge" style={{ color: cleanColor }}>
         ♻ Clean energy: <strong>{cleanPct}%</strong>
       </p>

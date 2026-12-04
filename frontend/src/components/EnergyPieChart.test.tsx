@@ -4,7 +4,9 @@ import EnergyPieChart from './EnergyPieChart';
 import type { DayMixDto } from '../types';
 
 vi.mock('react-chartjs-2', () => ({
-  Pie: () => <div data-testid="pie-chart" />,
+  Pie: ({ data }: { data: { labels: string[] } }) => (
+    <div data-testid="pie-chart" data-labels={data.labels.join(',')} />
+  ),
 }));
 
 const day: DayMixDto = {
@@ -22,6 +24,11 @@ describe('EnergyPieChart', () => {
   it('shows the clean energy percentage rounded to one decimal', () => {
     render(<EnergyPieChart day={day} index={1} />);
     expect(screen.getByText('60.0%')).toBeInTheDocument();
+  });
+
+  it('charts only fuels with a share above zero', () => {
+    render(<EnergyPieChart day={{ ...day, fuelAverages: { wind: 30, coal: 0, gas: 70 } }} index={0} />);
+    expect(screen.getByTestId('pie-chart')).toHaveAttribute('data-labels', 'gas,wind');
   });
 
   it('falls back to the raw date when index is outside 0-2', () => {

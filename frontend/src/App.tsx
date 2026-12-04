@@ -1,21 +1,12 @@
-import { useEffect, useState } from 'react';
-import { fetchEnergyMix } from './api';
 import ChargingWindow from './components/ChargingWindow';
+import EnergyMixSkeleton from './components/EnergyMixSkeleton';
 import EnergyPieChart from './components/EnergyPieChart';
-import type { DayMixDto } from './types';
+import ErrorMessage from './components/ErrorMessage';
+import { useEnergyMix } from './hooks/useEnergyMix';
 import './App.css';
 
 export default function App() {
-  const [days, setDays] = useState<DayMixDto[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    fetchEnergyMix()
-      .then(setDays)
-      .catch(err => setError(err instanceof Error ? err.message : 'Connection error'))
-      .finally(() => setLoading(false));
-  }, []);
+  const { days, loading, error, retry } = useEnergyMix();
 
   return (
     <div className="app">
@@ -25,18 +16,17 @@ export default function App() {
       </header>
 
       <main>
-        {loading && <p className="status">Loading data…</p>}
-        {error   && <p className="status error">Error: {error}</p>}
-
-        {!loading && !error && (
-          <section className="charts-section">
+        <section className="charts-section">
+          {loading && <EnergyMixSkeleton />}
+          {!loading && error && <ErrorMessage message={error} onRetry={retry} />}
+          {!loading && !error && (
             <div className="charts-grid">
-              {days.map((day, i) => (
+              {days?.map((day, i) => (
                 <EnergyPieChart key={day.date} day={day} index={i} />
               ))}
             </div>
-          </section>
-        )}
+          )}
+        </section>
 
         <hr className="divider" />
         <ChargingWindow />
