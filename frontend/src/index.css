@@ -1,7 +1,57 @@
+/* Design tokens. Dark is the default; the light theme overrides them via <html data-theme="light">. */
 :root {
   color-scheme: dark;
+
+  --bg: #0b1220;
+  --surface: #131c2e;
+  --surface-2: #1a2640;
+  --border: #27344d;
+  --text: #e6edf7;
+  --text-strong: #f8fafc;
+  --muted: #9aa9c2;
+  --accent: #34d399;
+  --primary: #3b82f6;
+  --primary-hover: #2563eb;
+  --danger: #f87171;
+  --danger-bg: rgba(248, 113, 113, 0.12);
+  --danger-border: #7f1d1d;
+  --success: #34d399;
+  --success-bg: rgba(52, 211, 153, 0.12);
+  --focus: #93c5fd;
+  --skeleton-a: #1d2a44;
+  --skeleton-b: #2a3a5c;
+
+  --ch-0: #2563eb;
+  --ch-1: #047857;
+  --ch-2: #b45309;
+  --ch-3: #7c3aed;
+  --ch-4: #be123c;
+
   font-family: system-ui, 'Segoe UI', Roboto, sans-serif;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+
+  --bg: #f3f6fb;
+  --surface: #ffffff;
+  --surface-2: #eef2f8;
+  --border: #d5deea;
+  --text: #1e293b;
+  --text-strong: #0f172a;
+  --muted: #52627a;
+  --accent: #047857;
+  --primary: #2563eb;
+  --primary-hover: #1d4ed8;
+  --danger: #b91c1c;
+  --danger-bg: rgba(185, 28, 28, 0.08);
+  --danger-border: #fca5a5;
+  --success: #047857;
+  --success-bg: rgba(4, 120, 87, 0.1);
+  --focus: #1d4ed8;
+  --skeleton-a: #e2e8f0;
+  --skeleton-b: #f1f5f9;
 }

@@ -1,35 +1,34 @@
+import { useCallback, useState } from 'react';
 import ChargingWindow from './components/ChargingWindow';
-import EnergyMixSkeleton from './components/EnergyMixSkeleton';
-import EnergyPieChart from './components/EnergyPieChart';
-import ErrorMessage from './components/ErrorMessage';
-import { useEnergyMix } from './hooks/useEnergyMix';
+import EnergyMixView from './components/EnergyMixView';
+import Header from './components/Header';
+import NavTabs from './components/NavTabs';
+import ReservationsView from './components/ReservationsView';
+import { useHashRoute } from './hooks/useHashRoute';
+import type { ReservationDraft } from './types';
 import './App.css';
 
 export default function App() {
-  const { days, loading, error, retry } = useEnergyMix();
+  const [route, navigate] = useHashRoute();
+  const [draft, setDraft] = useState<ReservationDraft | null>(null);
+
+  const reserveWindow = useCallback(
+    (window: { startTime: string; hours: number }) => {
+      setDraft({ id: Date.now(), ...window });
+      navigate('reservations');
+    },
+    [navigate],
+  );
 
   return (
     <div className="app">
-      <header>
-        <h1>UK Energy Mix</h1>
-        <p>UK electricity generation mix — data from the Carbon Intensity API</p>
-      </header>
+      <Header />
+      <NavTabs route={route} onNavigate={navigate} />
 
       <main>
-        <section className="charts-section">
-          {loading && <EnergyMixSkeleton />}
-          {!loading && error && <ErrorMessage message={error} onRetry={retry} />}
-          {!loading && !error && (
-            <div className="charts-grid">
-              {days?.map((day, i) => (
-                <EnergyPieChart key={day.date} day={day} index={i} />
-              ))}
-            </div>
-          )}
-        </section>
-
-        <hr className="divider" />
-        <ChargingWindow />
+        {route === 'mix' && <EnergyMixView />}
+        {route === 'window' && <ChargingWindow onReserve={reserveWindow} />}
+        {route === 'reservations' && <ReservationsView draft={draft} />}
       </main>
     </div>
   );

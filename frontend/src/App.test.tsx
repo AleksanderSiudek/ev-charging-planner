@@ -1,19 +1,22 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
 import App from './App';
-import { ApiError, fetchEnergyMix } from './api';
+import { fetchChargers, fetchChargingWindow, fetchEnergyMix, fetchReservations } from './api';
+import { chargers } from './test/fixtures';
+import { renderWithProviders } from './test/renderWithProviders';
 
 vi.mock('./api', async importOriginal => ({
   ...(await importOriginal<typeof import('./api')>()),
   fetchEnergyMix: vi.fn(),
   fetchChargingWindow: vi.fn(),
+  fetchChargers: vi.fn(),
+  fetchReservations: vi.fn(),
 }));
 
 vi.mock('react-chartjs-2', () => ({
   Pie: () => <div data-testid="pie-chart" />,
+  Bar: () => <div data-testid="bar-chart" />,
 }));
-
-const mockedFetchEnergyMix = vi.mocked(fetchEnergyMix);
 
 const days = [
   { date: '2024-01-15', fuelAverages: { wind: 60 }, cleanEnergyPercentage: 60 },
@@ -22,51 +25,121 @@ const days = [
 
 describe('App', () => {
   beforeEach(() => {
-    mockedFetchEnergyMix.mockReset();
+    vi.mocked(fetchEnergyMix).mockReset().mockResolvedValue(days);
+    vi.mocked(fetchChargingWindow).mockReset();
+    vi.mocked(fetchChargers).mockReset().mockResolvedValue(chargers);
+    vi.mocked(fetchReservations).mockReset().mockResolvedValue([]);
   });
 
-  it('shows a loading skeleton, then renders one chart per day', async () => {
-    mockedFetchEnergyMix.mockResolvedValueOnce(days);
+  it('opens on the energy mix', async () => {
+    renderWithProviders(<App />);
 
-    render(<App />);
-    expect(screen.getByRole('status', { name: /loading energy mix/i })).toBeInTheDocument();
-    expect(screen.queryAllByTestId('pie-chart')).toHaveLength(0);
+    expect(screen.getByRole('link', { name: 'Energy mix' })).toHaveAttribute('aria-current', 'page');
+    await waitFor(() => expect(screen.getAllByTestId('pie-chart')).toHaveLength(2));
+  });
 
-    await waitFor(() => {
-      expect(screen.getAllByTestId('pie-chart')).toHaveLength(2);
+  it('switches between the three sections, keeping the address in sync', async () => {
+    renderWithProviders(<App />);
+
+    fireEvent.click(screen.getByRole('link', { name: 'Best charging window' }));
+    expect(await screen.findByRole('heading', { name: 'Best charging window', level: 2 })).toBeInTheDocument();
+    expect(window.location.hash).toBe('#/window');
+    expect(screen.getByRole('link', { name: 'Best charging window' })).toHaveAttribute('aria-current', 'page');
+
+    fireEvent.click(screen.getByRole('link', { name: 'Reservations' }));
+    expect(await screen.findByRole('heading', { name: 'Charger reservations' })).toBeInTheDocument();
+    expect(window.location.hash).toBe('#/reservations');
+  });
+
+  it('opens the section named in the address', async () => {
+    window.location.hash = '#/reservations';
+
+    renderWithProviders(<App />);
+
+    expect(await screen.findByRole('heading', { name: 'Charger reservations' })).toBeInTheDocument();
+  });
+
+  it('falls back to the energy mix for an unknown address', async () => {
+    window.location.hash = '#/nope';
+
+    renderWithProviders(<App />);
+
+    expect(screen.getByRole('link', { name: 'Energy mix' })).toHaveAttribute('aria-current', 'page');
+    await waitFor(() => expect(screen.getAllByTestId('pie-chart')).toHaveLength(2));
+  });
+
+  it('reserves the best charging window: jumps to the form with the window pre-filled', async () => {
+    vi.mocked(fetchChargingWindow).mockResolvedValueOnce({
+      startDateTime: '2030-07-16T14:00:00Z', // 15:00 BST
+      endDateTime: '2030-07-16T17:00:00Z',
+      averageCleanEnergyPercentage: 81.2,
     });
-    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    renderWithProviders(<App />);
+
+    fireEvent.click(screen.getByRole('link', { name: 'Best charging window' }));
+    fireEvent.change(await screen.findByLabelText(/charging duration/i), { target: { value: '3' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Find window' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Reserve this window' }));
+
+    expect(await screen.findByRole('heading', { name: 'New reservation' })).toBeInTheDocument();
+    expect(window.location.hash).toBe('#/reservations');
+    expect(screen.getByLabelText('Start')).toHaveValue('2030-07-16T15:00');
+    expect(screen.getByLabelText('Duration')).toHaveValue('3');
   });
 
-  it('shows the error message from the API layer, without raw status codes', async () => {
-    mockedFetchEnergyMix.mockRejectedValueOnce(new ApiError('Energy data provider is currently unavailable', 502));
+  describe('theme', () => {
+    it('switches between dark and light and remembers the choice', () => {
+      localStorage.setItem('theme', 'dark');
+      renderWithProviders(<App />);
+      expect(document.documentElement.dataset.theme).toBe('dark');
 
-    render(<App />);
+      fireEvent.click(screen.getByRole('button', { name: 'Light mode' }));
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Energy data provider is currently unavailable');
-    expect(screen.queryByText(/HTTP|\/api\//)).not.toBeInTheDocument();
-  });
-
-  it('lets the user retry after a failure', async () => {
-    mockedFetchEnergyMix
-      .mockRejectedValueOnce(new ApiError('Energy data provider is currently unavailable', 502))
-      .mockResolvedValueOnce(days);
-
-    render(<App />);
-    fireEvent.click(await screen.findByRole('button', { name: /try again/i }));
-
-    await waitFor(() => {
-      expect(screen.getAllByTestId('pie-chart')).toHaveLength(2);
+      expect(document.documentElement.dataset.theme).toBe('light');
+      expect(localStorage.getItem('theme')).toBe('light');
+      expect(screen.getByRole('button', { name: 'Dark mode' })).toBeInTheDocument();
     });
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-    expect(mockedFetchEnergyMix).toHaveBeenCalledTimes(2);
+
+    it('starts from a remembered choice', () => {
+      localStorage.setItem('theme', 'light');
+
+      renderWithProviders(<App />);
+
+      expect(document.documentElement.dataset.theme).toBe('light');
+    });
+
+    it("follows the system preference when nothing is remembered", () => {
+      vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('light'), media: query }));
+
+      renderWithProviders(<App />);
+
+      expect(document.documentElement.dataset.theme).toBe('light');
+      vi.unstubAllGlobals();
+    });
   });
 
-  it('passes an abort signal to the request', async () => {
-    mockedFetchEnergyMix.mockResolvedValueOnce(days);
+  describe('language', () => {
+    it('switches to Polish and back, updating the page language', async () => {
+      renderWithProviders(<App />);
 
-    render(<App />);
+      fireEvent.click(screen.getByRole('button', { name: 'PL' }));
 
-    await waitFor(() => expect(mockedFetchEnergyMix).toHaveBeenCalledWith(expect.any(AbortSignal)));
+      expect(screen.getByRole('link', { name: 'Miks energetyczny' })).toBeInTheDocument();
+      expect(document.documentElement.lang).toBe('pl');
+      expect(localStorage.getItem('language')).toBe('pl');
+      expect(await screen.findByText('Najczystszy dzień')).toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole('button', { name: 'EN' }));
+
+      expect(screen.getByRole('link', { name: 'Energy mix' })).toBeInTheDocument();
+      expect(document.documentElement.lang).toBe('en');
+    });
+
+    it('starts in the remembered language', () => {
+      renderWithProviders(<App />, { language: 'pl' });
+
+      expect(screen.getByRole('link', { name: 'Rezerwacje' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'PL' })).toHaveAttribute('aria-pressed', 'true');
+    });
   });
 });

@@ -30,9 +30,29 @@ describe('useAsyncAction', () => {
     expect(result.current).toMatchObject({ data: 'done', loading: false, error: null });
   });
 
-  it('exposes a user-facing message when the action fails, and drops stale data', async () => {
+  it('resolves run() to true on success and false on failure, so callers can chain follow-ups', async () => {
     let fail = false;
-    const action = () => (fail ? Promise.reject(new ApiError('Server is down', 502)) : Promise.resolve('ok'));
+    const action = () => (fail ? Promise.reject(new ApiError('', 502)) : Promise.resolve('ok'));
+    const { result } = renderHook(() => useAsyncAction(action));
+
+    let first: boolean | undefined;
+    await act(async () => {
+      first = await result.current.run();
+    });
+    expect(first).toBe(true);
+
+    fail = true;
+    let second: boolean | undefined;
+    await act(async () => {
+      second = await result.current.run();
+    });
+    expect(second).toBe(false);
+  });
+
+  it('exposes the error when the action fails, and drops stale data', async () => {
+    let fail = false;
+    const failure = new ApiError('Server is down', 502);
+    const action = () => (fail ? Promise.reject(failure) : Promise.resolve('ok'));
     const { result } = renderHook(() => useAsyncAction(action));
 
     await act(async () => result.current.run());
@@ -40,7 +60,17 @@ describe('useAsyncAction', () => {
 
     fail = true;
     await act(async () => result.current.run());
-    expect(result.current).toMatchObject({ data: null, loading: false, error: 'Server is down' });
+    expect(result.current).toMatchObject({ data: null, loading: false, error: failure });
+  });
+
+  it('wraps a thrown non-Error value in an Error', async () => {
+    const action = () => Promise.reject('plain string');
+    const { result } = renderHook(() => useAsyncAction(action));
+
+    await act(async () => result.current.run());
+
+    expect(result.current.error).toBeInstanceOf(Error);
+    expect(result.current.error?.message).toBe('plain string');
   });
 
   it('aborts the previous request when a new one starts and ignores its late result', async () => {

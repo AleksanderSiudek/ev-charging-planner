@@ -1,6 +1,7 @@
-import { describe, it, expect, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+import { screen } from '@testing-library/react';
 import EnergyPieChart from './EnergyPieChart';
+import { renderWithProviders } from '../test/renderWithProviders';
 import type { DayMixDto } from '../types';
 
 vi.mock('react-chartjs-2', () => ({
@@ -17,22 +18,33 @@ const day: DayMixDto = {
 
 describe('EnergyPieChart', () => {
   it('renders the day label for index 0 as "Today"', () => {
-    render(<EnergyPieChart day={day} index={0} />);
+    renderWithProviders(<EnergyPieChart day={day} index={0} />);
     expect(screen.getByText('Today')).toBeInTheDocument();
   });
 
   it('shows the clean energy percentage rounded to one decimal', () => {
-    render(<EnergyPieChart day={day} index={1} />);
+    renderWithProviders(<EnergyPieChart day={day} index={1} />);
     expect(screen.getByText('60.0%')).toBeInTheDocument();
   });
 
-  it('charts only fuels with a share above zero', () => {
-    render(<EnergyPieChart day={{ ...day, fuelAverages: { wind: 30, coal: 0, gas: 70 } }} index={0} />);
-    expect(screen.getByTestId('pie-chart')).toHaveAttribute('data-labels', 'gas,wind');
+  it('charts only fuels with a share above zero, using translated names', () => {
+    renderWithProviders(<EnergyPieChart day={{ ...day, fuelAverages: { wind: 30, coal: 0, gas: 70 } }} index={0} />);
+    expect(screen.getByTestId('pie-chart')).toHaveAttribute('data-labels', 'Gas,Wind');
+  });
+
+  it('translates the fuel names and the day label to Polish', () => {
+    renderWithProviders(<EnergyPieChart day={day} index={2} />, { language: 'pl' });
+    expect(screen.getByText('Pojutrze')).toBeInTheDocument();
+    expect(screen.getByTestId('pie-chart')).toHaveAttribute('data-labels', 'Gaz,Jądrowe,Wiatr');
+  });
+
+  it('highlights the cleanest day', () => {
+    const { container } = renderWithProviders(<EnergyPieChart day={day} index={0} isCleanest />);
+    expect(container.querySelector('.pie-card')).toHaveClass('is-cleanest');
   });
 
   it('falls back to the raw date when index is outside 0-2', () => {
-    render(<EnergyPieChart day={day} index={5} />);
+    renderWithProviders(<EnergyPieChart day={day} index={5} />);
     expect(screen.getByRole('heading', { name: day.date })).toBeInTheDocument();
   });
 });

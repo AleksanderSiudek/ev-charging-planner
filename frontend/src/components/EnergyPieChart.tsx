@@ -1,45 +1,36 @@
 import { ArcElement, Chart as ChartJS, Legend, Tooltip } from 'chart.js';
 import { Pie } from 'react-chartjs-2';
+import { useI18n } from '../i18n/I18nContext';
+import { DAY_LABEL_KEYS } from '../lib/dayLabels';
+import { CHART_PALETTES, FUEL_COLORS } from '../lib/fuelColors';
+import { useTheme } from '../theme/ThemeContext';
 import { FUEL_TYPES } from '../types';
-import type { DayMixDto, FuelType } from '../types';
+import type { DayMixDto } from '../types';
 
 ChartJS.register(ArcElement, Tooltip, Legend);
-
-const FUEL_COLORS: Record<FuelType, string> = {
-  biomass:  '#22c55e',
-  nuclear:  '#8b5cf6',
-  hydro:    '#0ea5e9',
-  wind:     '#06b6d4',
-  solar:    '#f59e0b',
-  gas:      '#ef4444',
-  coal:     '#374151',
-  imports:  '#f97316',
-  other:    '#9ca3af',
-};
-
-const DAY_LABELS: Record<string, string> = {
-  0: 'Today',
-  1: 'Tomorrow',
-  2: 'Day after tomorrow',
-};
 
 interface Props {
   day: DayMixDto;
   index: number;
+  isCleanest?: boolean;
 }
 
-export default function EnergyPieChart({ day, index }: Props) {
+export default function EnergyPieChart({ day, index, isCleanest = false }: Props) {
+  const { t } = useI18n();
+  const { theme } = useTheme();
+  const palette = CHART_PALETTES[theme];
+
   const fuels = FUEL_TYPES
     .map(fuel => ({ fuel, share: day.fuelAverages[fuel] ?? 0 }))
     .filter(({ share }) => share > 0);
 
   const data = {
-    labels: fuels.map(({ fuel }) => fuel),
+    labels: fuels.map(({ fuel }) => t(`fuel.${fuel}`)),
     datasets: [{
       data: fuels.map(({ share }) => share),
       backgroundColor: fuels.map(({ fuel }) => FUEL_COLORS[fuel]),
       borderWidth: 1,
-      borderColor: '#1e293b',
+      borderColor: palette.border,
     }],
   };
 
@@ -47,7 +38,7 @@ export default function EnergyPieChart({ day, index }: Props) {
     plugins: {
       legend: {
         position: 'bottom' as const,
-        labels: { color: '#cbd5e1', font: { size: 11 } },
+        labels: { color: palette.text, font: { size: 11 } },
       },
       tooltip: {
         callbacks: {
@@ -59,19 +50,15 @@ export default function EnergyPieChart({ day, index }: Props) {
   };
 
   const cleanPct = day.cleanEnergyPercentage.toFixed(1);
-  const cleanColor = day.cleanEnergyPercentage >= 60
-    ? '#22c55e'
-    : day.cleanEnergyPercentage >= 40
-      ? '#f59e0b'
-      : '#ef4444';
+  const cleanLevel = day.cleanEnergyPercentage >= 60 ? 'high' : day.cleanEnergyPercentage >= 40 ? 'medium' : 'low';
 
   return (
-    <div className="pie-card">
-      <h3>{DAY_LABELS[index] ?? day.date}</h3>
+    <div className={`pie-card${isCleanest ? ' is-cleanest' : ''}`}>
+      <h3>{DAY_LABEL_KEYS[index] ? t(DAY_LABEL_KEYS[index]) : day.date}</h3>
       <p className="date-label">{day.date}</p>
-      <Pie data={data} options={options} role="img" aria-label={`Energy mix for ${day.date}`} />
-      <p className="clean-badge" style={{ color: cleanColor }}>
-        ♻ Clean energy: <strong>{cleanPct}%</strong>
+      <Pie data={data} options={options} role="img" aria-label={t('mix.chartLabel', { date: day.date })} />
+      <p className={`clean-badge level-${cleanLevel}`}>
+        {t('mix.cleanEnergy')} <strong>{cleanPct}%</strong>
       </p>
     </div>
   );

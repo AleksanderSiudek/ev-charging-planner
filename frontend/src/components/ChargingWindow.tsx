@@ -3,43 +3,42 @@ import {
   DEFAULT_CHARGING_HOURS,
   MAX_CHARGING_HOURS,
   MIN_CHARGING_HOURS,
-  UK_TIME_ZONE,
 } from '../constants';
 import { useChargingWindow } from '../hooks/useChargingWindow';
+import { describeError } from '../i18n/describeError';
+import { useI18n } from '../i18n/I18nContext';
+import { formatUkDateTime } from '../lib/time';
 import ErrorMessage from './ErrorMessage';
-
-function formatDateTime(iso: string): string {
-  return new Date(iso).toLocaleString('en-GB', {
-    weekday: 'short', month: 'short', day: 'numeric',
-    hour: '2-digit', minute: '2-digit', timeZoneName: 'short',
-    timeZone: UK_TIME_ZONE,
-  });
-}
 
 function isValidHours(hours: number): boolean {
   return Number.isInteger(hours) && hours >= MIN_CHARGING_HOURS && hours <= MAX_CHARGING_HOURS;
 }
 
-export default function ChargingWindow() {
+interface Props {
+  onReserve: (window: { startTime: string; hours: number }) => void;
+}
+
+export default function ChargingWindow({ onReserve }: Props) {
+  const { t, locale } = useI18n();
   const [hours, setHours] = useState(DEFAULT_CHARGING_HOURS);
+  const [searchedHours, setSearchedHours] = useState(DEFAULT_CHARGING_HOURS);
   const { result, loading, error, search } = useChargingWindow();
   const valid = isValidHours(hours);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (valid) void search(hours);
+    if (!valid) return;
+    setSearchedHours(hours);
+    void search(hours);
   };
 
   return (
-    <section className="charging-section" aria-busy={loading}>
-      <h2>Optimal charging window</h2>
-      <p className="section-desc">
-        Find the time window (within the next 48h) with the highest share of clean energy.
-        Times are shown in UK time.
-      </p>
+    <section className="card" aria-busy={loading} aria-labelledby="window-heading">
+      <h2 id="window-heading">{t('window.title')}</h2>
+      <p className="section-desc">{t('window.description')}</p>
 
-      <form onSubmit={handleSubmit} className="charging-form" noValidate>
-        <label htmlFor="hours">Charging duration (h):</label>
+      <form onSubmit={handleSubmit} className="inline-form" noValidate>
+        <label htmlFor="hours">{t('window.duration')}</label>
         <input
           id="hours"
           type="number"
@@ -50,34 +49,41 @@ export default function ChargingWindow() {
           aria-invalid={!valid}
           aria-describedby={valid ? undefined : 'hours-hint'}
         />
-        <button type="submit" disabled={loading || !valid}>
+        <button type="submit" className="primary-button" disabled={loading || !valid}>
           {loading && <span className="spinner" aria-hidden="true" />}
-          {loading ? 'Searching…' : 'Find window'}
+          {loading ? t('window.searching') : t('window.find')}
         </button>
       </form>
 
       {!valid && (
         <p id="hours-hint" className="field-hint">
-          Enter a whole number of hours from {MIN_CHARGING_HOURS} to {MAX_CHARGING_HOURS}.
+          {t('window.hoursHint', { min: MIN_CHARGING_HOURS, max: MAX_CHARGING_HOURS })}
         </p>
       )}
 
-      {error && <ErrorMessage message={error} />}
+      {error && <ErrorMessage message={describeError(error, t)} />}
 
       {result && (
         <div className="result-card">
           <div className="result-row">
-            <span>Start:</span>
-            <strong>{formatDateTime(result.startDateTime)}</strong>
+            <span>{t('window.start')}</span>
+            <strong>{formatUkDateTime(result.startDateTime, locale)}</strong>
           </div>
           <div className="result-row">
-            <span>End:</span>
-            <strong>{formatDateTime(result.endDateTime)}</strong>
+            <span>{t('window.end')}</span>
+            <strong>{formatUkDateTime(result.endDateTime, locale)}</strong>
           </div>
           <div className="result-row clean">
-            <span>Average clean energy:</span>
+            <span>{t('window.average')}</span>
             <strong>{result.averageCleanEnergyPercentage.toFixed(1)}%</strong>
           </div>
+          <button
+            type="button"
+            className="primary-button result-action"
+            onClick={() => onReserve({ startTime: result.startDateTime, hours: searchedHours })}
+          >
+            {t('window.reserve')}
+          </button>
         </div>
       )}
     </section>

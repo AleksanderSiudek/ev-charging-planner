@@ -1,13 +1,21 @@
-import type { ApiErrorBody, ChargingWindowDto, DayMixDto } from './types';
+import type {
+  ApiErrorBody,
+  Charger,
+  ChargingWindowDto,
+  CreateReservationRequest,
+  DayMixDto,
+  Reservation,
+} from './types';
 
 // In dev: '' + '/api/...' = '/api/...' → proxied to localhost:8080 (see vite.config.ts)
 // In production: VITE_API_URL = 'https://<backend-host>'
 const BASE = import.meta.env.VITE_API_URL ?? '';
 
-const NETWORK_MESSAGE = "Can't reach the server. Check your connection and try again.";
-const SERVER_MESSAGE = 'The server is temporarily unavailable. Please try again in a moment.';
-const FALLBACK_MESSAGE = 'Something went wrong. Please try again.';
-
+/**
+ * A failed API call. `status` 0 means the server could not be reached at all.
+ * `message` is the backend's (English) text, or empty when the response was not our JSON error body;
+ * the UI shows a translated text chosen from `status` and `code` (see describeError).
+ */
 export class ApiError extends Error {
   readonly status: number;
   readonly code: string | undefined;
@@ -24,35 +32,50 @@ export function isAbortError(error: unknown): boolean {
   return error instanceof DOMException && error.name === 'AbortError';
 }
 
-export function toUserMessage(error: unknown): string {
-  return error instanceof ApiError ? error.message : FALLBACK_MESSAGE;
-}
-
 async function toApiError(res: Response): Promise<ApiError> {
   let body: Partial<ApiErrorBody> = {};
   try {
     body = await res.json();
   } catch {
-    // Not JSON (e.g. an HTML error page from a proxy or a sleeping host) - fall back to a generic message.
+    // Not JSON (e.g. an HTML error page from a proxy or a sleeping host).
   }
-  const fallback = res.status >= 500 ? SERVER_MESSAGE : FALLBACK_MESSAGE;
-  return new ApiError(body.message ?? fallback, res.status, body.code);
+  return new ApiError(body.message ?? '', res.status, body.code);
 }
 
-async function get<T>(path: string, signal?: AbortSignal): Promise<T> {
+async function request<T>(method: string, path: string, body?: unknown, signal?: AbortSignal): Promise<T> {
   let res: Response;
   try {
-    res = await fetch(BASE + path, { signal });
+    res = await fetch(BASE + path, {
+      method,
+      signal,
+      ...(body !== undefined && {
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      }),
+    });
   } catch (error) {
     if (isAbortError(error)) throw error;
-    throw new ApiError(NETWORK_MESSAGE, 0);
+    throw new ApiError('', 0);
   }
   if (!res.ok) throw await toApiError(res);
+  if (res.status === 204) return undefined as T;
   return (await res.json()) as T;
 }
 
 export const fetchEnergyMix = (signal?: AbortSignal) =>
-  get<DayMixDto[]>('/api/energy-mix', signal);
+  request<DayMixDto[]>('GET', '/api/energy-mix', undefined, signal);
 
 export const fetchChargingWindow = (hours: number, signal?: AbortSignal) =>
-  get<ChargingWindowDto>(`/api/charging-window?hours=${hours}`, signal);
+  request<ChargingWindowDto>('GET', `/api/charging-window?hours=${hours}`, undefined, signal);
+
+export const fetchChargers = (signal?: AbortSignal) =>
+  request<Charger[]>('GET', '/api/chargers', undefined, signal);
+
+export const fetchReservations = (signal?: AbortSignal) =>
+  request<Reservation[]>('GET', '/api/reservations', undefined, signal);
+
+export const createReservation = (reservation: CreateReservationRequest, signal?: AbortSignal) =>
+  request<Reservation>('POST', '/api/reservations', reservation, signal);
+
+export const cancelReservation = (id: number, signal?: AbortSignal) =>
+  request<void>('DELETE', `/api/reservations/${id}`, undefined, signal);

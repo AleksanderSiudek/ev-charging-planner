@@ -1,16 +1,20 @@
-# Energy Mix App
+# EV Charging Planner
 
-Web app showing the UK electricity generation mix (via the [Carbon Intensity API](https://carbonintensity.org.uk/)) and finding the optimal time window to charge an EV based on clean energy availability.
+Web app for electric-car drivers in the UK: see how green the electricity mix is over the next days (via the [Carbon Intensity API](https://carbonintensity.org.uk/)), find the cleanest time to charge, and reserve a charger.
 
 ## Stack
 
 - **Backend**: Java 21, Spring Boot 3.3, Maven
-- **Frontend**: React 19, TypeScript, Vite, Chart.js
+- **Frontend**: React 19, TypeScript, Vite, Chart.js (no UI framework, router or calendar library)
+
+The two apps live in `backend/` and `frontend/`; each has its own README, build, tests and deployment, and they only communicate over the HTTP API below.
 
 ## Features
 
-- Energy mix for today / tomorrow / day after tomorrow, broken down per fuel type, with a clean-energy percentage per day.
-- Optimal EV charging window: given a duration (1–6h), finds the window in the next 48h with the highest average clean-energy percentage.
+- Energy mix for today / tomorrow / day after tomorrow, broken down per fuel type, with a clean-energy percentage per day. The cleanest day is highlighted and the three days can be compared side by side.
+- Optimal EV charging window: given a duration (1–6h), finds the window in the next 48h with the highest average clean-energy percentage, and offers to reserve it in one click.
+- Charger reservations: pick a charger, a start time and 1–6 hours; see reservations in a week calendar and a list; cancel them; export them to CSV.
+- Dark and light theme, English and Polish, responsive layout (phone to desktop).
 
 ## API
 
@@ -50,6 +54,42 @@ Every failure, including framework errors such as an unknown path, returns the s
 | 502    | `UPSTREAM_UNAVAILABLE`                   | Carbon Intensity API failed, timed out or sent too little data |
 | 500    | `INTERNAL_ERROR`                         | Our own bug (details are logged, never returned)       |
 
+### Chargers and reservations
+
+The frontend implements this contract; the backend has to provide it. `npm run dev:mock` (see below) serves exactly this API from memory, so it doubles as an executable reference.
+
+| Method | Path                       | Success | Description                                  |
+|--------|-----------------------------|---------|-----------------------------------------------|
+| GET    | `/api/chargers`             | 200     | All chargers (at least 3 are seeded in the database) |
+| GET    | `/api/reservations`         | 200     | All reservations, sorted by `startTime`       |
+| POST   | `/api/reservations`         | 201     | Create a reservation, returns it              |
+| DELETE | `/api/reservations/{id}`    | 204     | Cancel a reservation                          |
+
+```json
+// GET /api/chargers
+[{ "id": 1, "name": "Charger A1", "location": "Kings Cross, London" }]
+
+// POST /api/reservations   (request)
+{ "chargerId": 1, "startTime": "2026-12-05T02:30:00Z", "durationHours": 2, "driverName": "Alex Driver" }
+
+// POST /api/reservations   (201 response) and the items of GET /api/reservations
+{ "id": 7, "chargerId": 1, "chargerName": "Charger A1", "driverName": "Alex Driver",
+  "startTime": "2026-12-05T02:30:00Z", "endTime": "2026-12-05T04:30:00Z" }
+```
+
+Rules the backend enforces (the frontend mirrors them only to give feedback before sending):
+
+| Status | `code`                | When                                                                            |
+|--------|-----------------------|----------------------------------------------------------------------------------|
+| 400    | `INVALID_PARAMETER`   | `durationHours` is not a whole number 1–6, `driverName` is blank or over 50 characters, `startTime` is not an ISO instant |
+| 400    | `RESERVATION_IN_PAST` | `startTime` is before now                                                       |
+| 404    | `NOT_FOUND`           | Unknown `chargerId`, or `DELETE` of an unknown reservation                      |
+| 409    | `SLOT_TAKEN`          | The same charger is already reserved in an overlapping time range               |
+
+Two reservations overlap when `start < otherEnd && end > otherStart`, so back-to-back reservations are fine and different chargers can be booked at the same time. Errors use the same body as above. For browsers on another origin, CORS must allow `GET`, `POST` and `DELETE`.
+
+There are no user accounts: a reservation carries a free-text `driverName`, and "my reservations" in the UI means the ones made under the name saved in that browser.
+
 ## Design notes
 
 - **UK time zone.** Intervals are grouped by their date in `Europe/London`, not UTC, so "today" is correct during BST. The frontend also displays times in UK time.
@@ -58,7 +98,46 @@ Every failure, including framework errors such as an unknown path, returns the s
 - **API boundary quirk.** The Carbon Intensity API also returns the interval that *ends* at `from`; the client hides this by nudging the start by one minute, so callers just ask for "intervals between A and B".
 - **Declarative validation.** The 1–6 range is `@Min`/`@Max` on the controller parameter, so it is visible in the endpoint signature.
 - **Typed fuels.** `FuelType` is an enum that knows whether it is clean; an unknown fuel from the API maps to `OTHER` instead of breaking parsing. The frontend has the matching `FuelType` union.
-- **Frontend data fetching.** `useAsyncAction` is the single loading/error state machine behind `useEnergyMix` and `useChargingWindow`. It aborts the previous request when a new one starts and on unmount. Users see a skeleton while loading and a plain-language message (with *Try again*) on failure, never raw HTTP codes.
+- **Frontend data fetching.** `useAsyncAction` is the single loading/error state machine behind every request (`useEnergyMix`, `useChargingWindow`, `useChargers`, `useReservations`). It aborts the previous request when a new one starts and on unmount. Users see a skeleton while loading and a plain-language message (with *Try again*) on failure, never raw HTTP codes.
+
+## Frontend
+
+### Decisions
+
+- **Everything is UK time.** Chargers and energy data are in the UK, so times are shown, and reservation start times are entered, in UK time (GMT/BST). `ukLocalToIso` converts what a user types into a UTC instant for the API and handles the clock-change days; the zone label is always "GMT"/"BST", also in Polish.
+- **Errors are translated by code, not by text.** The backend's error `code` (e.g. `SLOT_TAKEN`) selects a translated message, so a taken slot reads the same, and in the right language, wherever it happens. Unknown client errors show the backend's message; anything else gets a generic one.
+- **Own week calendar** instead of a calendar library: it needs to do one thing (show reservations by charger, splitting those that cross midnight and placing overlapping ones side by side), which keeps the bundle small and the layout code unit-tested (`lib/calendar.ts`).
+- **Hash routes** (`#/mix`, `#/window`, `#/reservations`) in a 15-line hook: no router dependency, and deep links work on any static host.
+- **Client-side validation mirrors the backend rules** for fast feedback, but the backend stays the authority; every server error is still shown properly.
+- **Typed translations.** The Polish dictionary is typed against the English one, so a missing key is a compile error; a test also checks both languages use the same `{placeholders}`.
+
+### Extras beyond the requirements
+
+- Dark and light theme (follows the system, remembered per browser).
+- English and Polish, switchable at runtime (follows the browser language at first, remembered).
+- Responsive layout: phone to desktop, the reservation table turns into cards on small screens.
+- Comparison of the three days: summary tiles with the cleanest day marked, a pie chart per day, and a stacked chart with all three side by side.
+- "Reserve this window": the best charging window pre-fills the reservation form.
+- CSV export of the reservations that are currently shown (UTF-8 with BOM for Excel; cells are escaped so a name like `=HYPERLINK(...)` cannot run as a formula).
+- Calendar highlights your own reservations; "only mine" and "show past" filters; cancel asks for confirmation.
+- Accessibility basics: labelled fields with linked error messages, `aria-live` status/alert messages, keyboard focus styles, reduced-motion support.
+
+### Running it without the reservations backend
+
+```bash
+cd frontend
+npm run dev:mock
+```
+
+serves `/api/chargers` and `/api/reservations` from memory (3 chargers and a few sample reservations, reset on restart), following the contract above, while `/api/energy-mix` and `/api/charging-window` still go to the real backend on port 8080. It is development tooling (`frontend/dev/`) and is not part of the production build.
+
+### What the frontend tests cover, and why
+
+- **Pure logic, with the nasty cases** (`lib/`): UK-time conversion across both clock changes, week/calendar layout (midnight splits, overlaps), validation, CSV escaping. A mistake here silently books the wrong slot or exports a wrong file, and these functions are quick to test thoroughly.
+- **User flows with the API mocked** (components and views): create a reservation, a taken slot, validation errors, cancel with confirmation, retry after a failure, pre-filling from the best window, theme and language switching. These are the behaviours a user would notice breaking.
+- **Request handling** (`api`, `useAsyncAction`): error mapping, aborting superseded requests, no state updates after unmount.
+- **Translations:** both languages have the same keys and placeholders.
+- **Not unit-tested on purpose:** Chart.js drawing (third-party, mocked in tests) and pixel-level layout, which was checked in a real browser at phone and desktop widths.
 
 ## Configuration
 
@@ -71,6 +150,7 @@ Backend settings live in `application.properties` and can be overridden with env
 | `energymix.carbon-api.connect-timeout` / `read-timeout` | `ENERGYMIX_CARBONAPI_CONNECTTIMEOUT` / `..._READTIMEOUT` | `2s` / `5s` |
 | `energymix.cors.allowed-origins`  | `ENERGYMIX_CORS_ALLOWED_ORIGINS` (comma-separated) | `http://localhost:5173`      |
 | `energymix.zone`                  | `ENERGYMIX_ZONE`                       | `Europe/London`                           |
+| `spring.datasource.url` / `username` / `password` | `SPRING_DATASOURCE_URL` / `_USERNAME` / `_PASSWORD` | a throw-away local PostgreSQL; set the real values (Neon) in the environment, never in the repo |
 | `spring.cache.caffeine.spec`      | `SPRING_CACHE_CAFFEINE_SPEC`           | `maximumSize=100,expireAfterWrite=10m`    |
 
 Frontend: `VITE_API_URL` (backend origin for production builds; empty in dev).
@@ -93,7 +173,8 @@ Runs on `http://localhost:8080`.
 ```bash
 cd frontend
 npm install
-npm run dev
+npm run dev        # needs the backend on :8080
+npm run dev:mock   # same, but chargers/reservations are served from memory
 ```
 
 Runs on `http://localhost:5173`, proxied to the backend in dev.
