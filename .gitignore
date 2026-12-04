@@ -8,6 +8,11 @@ frontend/dist/
 frontend/dist-ssr/
 *.local
 
+# Local secrets (database credentials): copy backend/.env.example to backend/.env.local
+.env
+.env.*
+!.env.example
+
 # IDE
 .idea/
 *.iml
