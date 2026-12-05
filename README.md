@@ -189,6 +189,15 @@ cd backend && mvn test
 cd frontend && npm test
 ```
 
+Coverage (both fail below 80%, so a drop is noticed):
+
+```bash
+cd backend && mvn verify          # JaCoCo: every class >= 80% of instructions; report in target/site/jacoco/index.html
+cd frontend && npm run test:coverage   # Vitest/v8: every file >= 80% of lines and statements
+```
+
+The only things left out of the measurement are the two entry points that contain no logic: `EnergyMixApplication` (just `SpringApplication.run`) and `main.tsx` (mounts `<App />`). Coverage only says that code ran, so the tests also assert the results; see the test lists for what each one protects.
+
 ## Deployment
 
 `render.yaml` at the repo root configures two Render.com services:
