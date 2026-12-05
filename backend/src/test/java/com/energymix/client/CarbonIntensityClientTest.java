@@ -60,7 +60,8 @@ class CarbonIntensityClientTest {
     @Test
     void fetchGeneration_nudgesTheStartByOneMinute_toExcludeThePreviousInterval() {
         server.expect(requestTo(URL)).andRespond(withSuccess(
-                "{\"data\":[{\"from\":\"2024-01-15T00:00Z\",\"to\":\"2024-01-15T00:30Z\",\"generationmix\":[]}]}",
+                "{\"data\":[{\"from\":\"2024-01-15T00:00Z\",\"to\":\"2024-01-15T00:30Z\","
+                        + "\"generationmix\":[{\"fuel\":\"wind\",\"perc\":50}]}]}",
                 MediaType.APPLICATION_JSON));
 
         client.fetchGeneration(FROM, TO);
@@ -97,6 +98,83 @@ class CarbonIntensityClientTest {
     @Test
     void fetchGeneration_rejectsAnEmptyBody() {
         server.expect(requestTo(URL)).andRespond(withSuccess());
+
+        assertThatThrownBy(() -> client.fetchGeneration(FROM, TO))
+                .isInstanceOf(UpstreamUnavailableException.class);
+    }
+
+    private static String period(String from, String to, String mix) {
+        return "{\"from\":\"%s\",\"to\":\"%s\",\"generationmix\":%s}".formatted(from, to, mix);
+    }
+
+    private void respondWith(String... periods) {
+        server.expect(requestTo(URL)).andRespond(withSuccess(
+                "{\"data\":[" + String.join(",", periods) + "]}", MediaType.APPLICATION_JSON));
+    }
+
+    private static final String GOOD_MIX = "[{\"fuel\":\"wind\",\"perc\":60},{\"fuel\":\"gas\",\"perc\":40}]";
+    private static final String FIRST = period("2024-01-15T00:00Z", "2024-01-15T00:30Z", GOOD_MIX);
+    private static final String SECOND = period("2024-01-15T00:30Z", "2024-01-15T01:00Z", GOOD_MIX);
+
+    @Test
+    void fetchGeneration_dropsIntervalsWithImpossibleShares_andKeepsTheGoodOnes() {
+        respondWith(FIRST,
+                period("2024-01-15T00:30Z", "2024-01-15T01:00Z", "[{\"fuel\":\"wind\",\"perc\":-5}]"));
+
+        assertThat(client.fetchGeneration(FROM, TO)).extracting("from")
+                .containsExactly(Instant.parse("2024-01-15T00:00:00Z"));
+    }
+
+    @Test
+    void fetchGeneration_dropsIntervalsWithMoreThan100Percent() {
+        respondWith(FIRST,
+                period("2024-01-15T00:30Z", "2024-01-15T01:00Z", "[{\"fuel\":\"wind\",\"perc\":140}]"));
+
+        assertThat(client.fetchGeneration(FROM, TO)).hasSize(1);
+    }
+
+    @Test
+    void fetchGeneration_dropsIntervalsWithoutAnyMix() {
+        respondWith(FIRST, period("2024-01-15T00:30Z", "2024-01-15T01:00Z", "[]"));
+
+        assertThat(client.fetchGeneration(FROM, TO)).hasSize(1);
+    }
+
+    @Test
+    void fetchGeneration_dropsIntervalsThatAreNotHalfAnHourLong() {
+        respondWith(FIRST, period("2024-01-15T00:30Z", "2024-01-15T01:00Z", GOOD_MIX).replace("T01:00Z", "T02:00Z"));
+
+        assertThat(client.fetchGeneration(FROM, TO)).hasSize(1);
+    }
+
+    @Test
+    void fetchGeneration_dropsIntervalsOutsideTheRequestedRange() {
+        respondWith(FIRST, SECOND, period("2024-01-15T01:00Z", "2024-01-15T01:30Z", GOOD_MIX));
+
+        assertThat(client.fetchGeneration(FROM, TO)).hasSize(2);
+    }
+
+    @Test
+    void fetchGeneration_keepsOnlyTheFirstOfDuplicatedIntervals() {
+        respondWith(FIRST, FIRST, SECOND);
+
+        assertThat(client.fetchGeneration(FROM, TO)).extracting("from")
+                .containsExactly(Instant.parse("2024-01-15T00:00:00Z"), Instant.parse("2024-01-15T00:30:00Z"));
+    }
+
+    @Test
+    void fetchGeneration_failsWhenNoIntervalIsUsable() {
+        respondWith(period("2024-01-15T00:00Z", "2024-01-15T00:30Z", "[{\"fuel\":\"wind\",\"perc\":-1}]"));
+
+        assertThatThrownBy(() -> client.fetchGeneration(FROM, TO))
+                .isInstanceOf(UpstreamUnavailableException.class)
+                .hasMessageContaining("no usable data");
+    }
+
+    @Test
+    void fetchGeneration_translatesAnIntervalWithoutTimestamps() {
+        server.expect(requestTo(URL)).andRespond(withSuccess(
+                "{\"data\":[{\"generationmix\":[{\"fuel\":\"wind\",\"perc\":50}]}]}", MediaType.APPLICATION_JSON));
 
         assertThatThrownBy(() -> client.fetchGeneration(FROM, TO))
                 .isInstanceOf(UpstreamUnavailableException.class);

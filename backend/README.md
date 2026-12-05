@@ -75,7 +75,7 @@ The port comes from `PORT` (default 8080). Everything else is configured through
 | Test class | Why it exists |
 |---|---|
 | `EnergyServiceTest` | The core logic: averages, clean-energy sum, UK date grouping (winter and summer), window search incl. crossing midnight, ties, gaps, too little data, and which time range is requested |
-| `CarbonIntensityClientTest` | The real API JSON shape parses, and every kind of upstream failure becomes `UpstreamUnavailableException` |
+| `CarbonIntensityClientTest` | The real API JSON shape parses, every kind of upstream failure becomes `UpstreamUnavailableException`, and bad data (negative or over-100 shares, empty mix, wrong interval length, out-of-range or duplicate intervals, missing timestamps) is dropped or rejected instead of distorting results |
 | `CarbonIntensityClientCachingTest` | The API is called once for repeated requests, and failures are not cached |
 | `EnergyControllerTest` | The HTTP contract: JSON shape, all invalid `hours` values give a 400 with the same error body, 502/500/404/405 use the same shape |
 | `ReservationServiceTest` | The booking rules, on the real service and repositories with an in-memory database seeded by the migrations and a fixed clock. This is where a mistake means a double-booked charger, so it covers every kind of overlap (partial on either side, containing, contained, identical), back-to-back bookings, the same time on another charger, a start in the past (and exactly now), an unknown charger, sorting and cancelling (which must free the slot) |

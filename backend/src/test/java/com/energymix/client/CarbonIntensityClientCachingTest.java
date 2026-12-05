@@ -29,7 +29,8 @@ class CarbonIntensityClientCachingTest {
 
     private static final String URL = "https://api.test/generation/2024-01-15T00:01Z/2024-01-15T01:00Z";
     private static final String BODY =
-            "{\"data\":[{\"from\":\"2024-01-15T00:00Z\",\"to\":\"2024-01-15T00:30Z\",\"generationmix\":[]}]}";
+            "{\"data\":[{\"from\":\"2024-01-15T00:00Z\",\"to\":\"2024-01-15T00:30Z\","
+                    + "\"generationmix\":[{\"fuel\":\"wind\",\"perc\":50}]}]}";
     private static final Instant FROM = Instant.parse("2024-01-15T00:00:00Z");
     private static final Instant TO = Instant.parse("2024-01-15T01:00:00Z");
 

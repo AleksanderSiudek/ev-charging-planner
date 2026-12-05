@@ -4,7 +4,10 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -21,6 +24,7 @@ import com.energymix.model.api.GenerationResponse;
 public class CarbonIntensityClient {
 
     private static final Logger log = LoggerFactory.getLogger(CarbonIntensityClient.class);
+    private static final Duration INTERVAL = Duration.ofMinutes(30);
     private static final DateTimeFormatter API_FORMAT = DateTimeFormatter
             .ofPattern("yyyy-MM-dd'T'HH:mm'Z'")
             .withZone(ZoneOffset.UTC);
@@ -57,6 +61,32 @@ public class CarbonIntensityClient {
             log.warn("Carbon Intensity API returned no data for {} - {}", apiFrom, apiTo);
             throw new UpstreamUnavailableException("Energy data provider returned no data");
         }
-        return List.copyOf(response.data());
+
+        var usable = List.copyOf(response.data().stream()
+                .filter(period -> isUsable(period, from, to))
+                .collect(Collectors.toMap(GenerationPeriod::from, Function.identity(), (first, duplicate) -> first,
+                        LinkedHashMap::new))
+                .values());
+        if (usable.size() < response.data().size()) {
+            log.warn("Dropped {} unusable intervals out of {} for {} - {}",
+                    response.data().size() - usable.size(), response.data().size(), apiFrom, apiTo);
+        }
+        if (usable.isEmpty()) {
+            throw new UpstreamUnavailableException("Energy data provider returned no usable data");
+        }
+        return usable;
+    }
+
+    /**
+     * We do not trust the upstream blindly: a wrong interval would silently distort the averages or the best
+     * window, so only well-formed intervals inside the requested range are kept (the callers already cope with gaps).
+     */
+    private static boolean isUsable(GenerationPeriod period, Instant from, Instant to) {
+        return !period.from().isBefore(from)
+                && !period.to().isAfter(to)
+                && Duration.between(period.from(), period.to()).equals(INTERVAL)
+                && !period.generationMix().isEmpty()
+                && period.generationMix().stream()
+                        .allMatch(mix -> Double.isFinite(mix.perc()) && mix.perc() >= 0 && mix.perc() <= 100);
     }
 }
