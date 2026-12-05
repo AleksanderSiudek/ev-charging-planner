@@ -56,7 +56,7 @@ Every failure, including framework errors such as an unknown path, returns the s
 
 ### Chargers and reservations
 
-The frontend implements this contract; the backend has to provide it. `npm run dev:mock` (see below) serves exactly this API from memory, so it doubles as an executable reference.
+The backend implements this contract and stores the data in PostgreSQL (Neon). `npm run dev:mock` (see below) serves the same API from memory, so the frontend can be developed without a database.
 
 | Method | Path                       | Success | Description                                  |
 |--------|-----------------------------|---------|-----------------------------------------------|
@@ -92,6 +92,9 @@ There are no user accounts: a reservation carries a free-text `driverName`, and 
 
 ## Design notes
 
+- **PostgreSQL on Neon, schema owned by Flyway.** The task asks for a relational cloud database; Neon's free tier is plain PostgreSQL. Schema changes are versioned SQL files that run at startup, and Hibernate only validates them, so the database cannot drift from the code. Chargers are seeded by a migration. Details in [`backend/README.md`](backend/README.md).
+- **Booking rules live in the backend.** Overlap, past start and 1–6 hours are enforced in `ReservationService` (the frontend only mirrors them for quick feedback), and concurrent bookings of one charger are serialised with a row lock, so two drivers cannot get the same slot.
+- **Backend tests: rules first.** The most valuable tests are the booking rules against a real in-memory database (every overlap shape, back-to-back, different chargers, past start), then the HTTP contract and input validation; see [the backend test list](backend/README.md#what-the-tests-cover). Frontend reasoning is under [Frontend](#what-the-frontend-tests-cover-and-why).
 - **UK time zone.** Intervals are grouped by their date in `Europe/London`, not UTC, so "today" is correct during BST. The frontend also displays times in UK time.
 - **Resilient upstream client.** `CarbonIntensityClient` has connect/read timeouts, turns HTTP errors, timeouts, malformed JSON and empty bodies into one `UpstreamUnavailableException` (HTTP 502), and caches successful responses for 10 minutes (Caffeine), so page loads don't hit the API every time. Failures are never cached.
 - **Gaps in the data.** The charging-window search only considers windows made of consecutive intervals, and fails with a 502 (not a crash) if the API returns fewer intervals than the window needs.
@@ -192,5 +195,7 @@ cd frontend && npm test
 
 - `energy-mix-backend` — Docker web service built from `backend/Dockerfile`
 - `energy-mix-frontend` — static site built from `frontend/`
+
+The database is a free Neon PostgreSQL project. Its three connection settings (`SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME`, `SPRING_DATASOURCE_PASSWORD`) are entered once in the Render dashboard for the backend service and are not stored in the repository; Flyway creates the tables and seeds the chargers on the first start.
 
 After the backend is deployed, set `VITE_API_URL` in `render.yaml` (or the Render dashboard) to its public URL so the frontend build points at it, and set `ENERGYMIX_CORS_ALLOWED_ORIGINS` on the backend to the frontend's public URL. Render provides `PORT` automatically.
