@@ -104,6 +104,21 @@ There are no user accounts: a reservation carries a free-text `driverName`, and 
 - **Typed fuels.** `FuelType` is an enum that knows whether it is clean; an unknown fuel from the API maps to `OTHER` instead of breaking parsing. The frontend has the matching `FuelType` union.
 - **Frontend data fetching.** `useAsyncAction` is the single loading/error state machine behind every request (`useEnergyMix`, `useChargingWindow`, `useChargers`, `useReservations`). It aborts the previous request when a new one starts and on unmount. Users see a skeleton while loading and a plain-language message (with *Try again*) on failure, never raw HTTP codes.
 
+## Conscious trade-offs and known limitations
+
+Things I decided not to do (or to do in the simplest way), with the reason and what I would change next.
+
+1. **No user accounts.** A reservation carries a free-text `driverName`, and "my reservations" is a frontend filter on the name saved in the browser. So anyone can book under any name and cancel any reservation they know the id of. The task does not ask for authentication, and adding it would change the API and the UI; next step would be sign-in, an owner on each reservation and a 403 for other people's reservations.
+2. **Double booking is prevented by a row lock, not by the database alone.** The overlap check plus a pessimistic lock on the charger serialises bookings of one charger. A PostgreSQL exclusion constraint (`btree_gist`) would make it impossible at the data level, but it is PostgreSQL-only and the tests run on H2. The concurrency itself is not covered by an automated test, because it cannot be reproduced reliably in a single in-memory test.
+3. **`GET /api/reservations` returns everything.** No pagination or date filter: with a handful of chargers the list is small, and the frontend needs all of it for the calendar. With real traffic I would add a `from`/`to` range.
+4. **Any start time, any date.** The API accepts any instant that is not in the past and sets no upper limit on how far ahead one can book; the 1–6 whole hours rule is the only length rule. Opening hours, slot alignment or a booking horizon were not in the task.
+5. **Cancelling deletes the row.** There is no history or soft delete, so a cancelled reservation cannot be audited later. For a demo this keeps the schema and the queries simple.
+6. **Chargers are read-only.** They are seeded by a migration and there is no API to add or edit them.
+7. **Stale data is never shown.** Successful Carbon Intensity responses are cached for 10 minutes, but if the API fails the app reports a 502 instead of serving older data, because a "best time to charge" computed from outdated forecasts would be misleading.
+8. **No rate limiting.** Nothing protects the API from a client that floods it; a production deployment would put that in front (gateway or a filter).
+9. **Free tiers.** The database (Neon) and the web service pause when idle, so the first request after a break can take a few seconds.
+10. **The dev mock is not a backend.** `npm run dev:mock` follows the contract but keeps data in memory and is development tooling only; it does not reproduce every rule (for example the lock) and must never be deployed.
+
 ## Frontend
 
 ### Decisions
