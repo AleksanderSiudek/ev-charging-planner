@@ -87,6 +87,25 @@ describe('App', () => {
     expect(screen.getByLabelText('Duration')).toHaveValue('3');
   });
 
+  it('does not pre-fill the reservation form again on a later visit', async () => {
+    vi.mocked(fetchChargingWindow).mockResolvedValueOnce({
+      startDateTime: '2030-07-16T14:00:00Z',
+      endDateTime: '2030-07-16T17:00:00Z',
+      averageCleanEnergyPercentage: 81.2,
+    });
+    renderWithProviders(<App />);
+    fireEvent.click(screen.getByRole('link', { name: 'Best charging window' }));
+    fireEvent.change(await screen.findByLabelText(/charging duration/i), { target: { value: '3' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Find window' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Reserve this window' }));
+    expect(await screen.findByLabelText('Start')).toHaveValue('2030-07-16T15:00');
+
+    fireEvent.click(screen.getByRole('link', { name: 'Energy mix' }));
+    fireEvent.click(await screen.findByRole('link', { name: 'Reservations' }));
+
+    expect(await screen.findByLabelText('Start')).not.toHaveValue('2030-07-16T15:00');
+  });
+
   describe('theme', () => {
     it('switches between dark and light and remembers the choice', () => {
       localStorage.setItem('theme', 'dark');

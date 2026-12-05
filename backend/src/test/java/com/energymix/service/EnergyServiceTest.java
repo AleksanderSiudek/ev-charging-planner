@@ -290,17 +290,44 @@ class EnergyServiceTest {
     }
 
     @Test
-    void findOptimalChargingWindow_requestsFortyEightHours_startingAtTheCurrentInterval() {
+    void findOptimalChargingWindow_requestsFortyEightHours_startingAtTheNextHalfHour() {
         apiReturns(
-                period("2024-01-15T12:00:00Z", 50, 0),
-                period("2024-01-15T12:30:00Z", 50, 0));
+                period("2024-01-15T13:00:00Z", 50, 0),
+                period("2024-01-15T13:30:00Z", 50, 0));
         var from = ArgumentCaptor.forClass(Instant.class);
         var to = ArgumentCaptor.forClass(Instant.class);
 
         serviceAt("2024-01-15T12:47:31Z").findOptimalChargingWindow(1);
 
         verify(client).fetchGeneration(from.capture(), to.capture());
+        // Never 12:30: that window has already started, so it could not be reserved any more.
+        assertThat(from.getValue()).isEqualTo(Instant.parse("2024-01-15T13:00:00Z"));
+        assertThat(to.getValue()).isEqualTo(Instant.parse("2024-01-17T13:00:00Z"));
+    }
+
+    @Test
+    void findOptimalChargingWindow_startingExactlyOnAHalfHour_searchesFromNow() {
+        apiReturns(
+                period("2024-01-15T12:30:00Z", 50, 0),
+                period("2024-01-15T13:00:00Z", 50, 0));
+        var from = ArgumentCaptor.forClass(Instant.class);
+
+        serviceAt("2024-01-15T12:30:00Z").findOptimalChargingWindow(1);
+
+        verify(client).fetchGeneration(from.capture(), org.mockito.ArgumentMatchers.any());
         assertThat(from.getValue()).isEqualTo(Instant.parse("2024-01-15T12:30:00Z"));
-        assertThat(to.getValue()).isEqualTo(Instant.parse("2024-01-17T12:30:00Z"));
+    }
+
+    @Test
+    void findOptimalChargingWindow_justAfterAHalfHour_roundsUpEvenByAFractionOfASecond() {
+        apiReturns(
+                period("2024-01-15T13:00:00Z", 50, 0),
+                period("2024-01-15T13:30:00Z", 50, 0));
+        var from = ArgumentCaptor.forClass(Instant.class);
+
+        serviceAt("2024-01-15T12:30:00.500Z").findOptimalChargingWindow(1);
+
+        verify(client).fetchGeneration(from.capture(), org.mockito.ArgumentMatchers.any());
+        assertThat(from.getValue()).isEqualTo(Instant.parse("2024-01-15T13:00:00Z"));
     }
 }

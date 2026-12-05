@@ -50,7 +50,7 @@ Every failure, including framework errors such as an unknown path, returns the s
 |--------|------------------------------------------|---------------------------------------------------------|
 | 400    | `INVALID_PARAMETER` / `MISSING_PARAMETER` | `hours` missing, not an integer, or outside 1–6        |
 | 404    | `NOT_FOUND`                              | Unknown path                                           |
-| 405    | `METHOD_NOT_ALLOWED`                     | Anything but GET                                       |
+| 405    | `METHOD_NOT_ALLOWED`                     | A method the endpoint does not support (e.g. `POST /api/energy-mix`) |
 | 502    | `UPSTREAM_UNAVAILABLE`                   | Carbon Intensity API failed, timed out or sent too little data |
 | 500    | `INTERNAL_ERROR`                         | Our own bug (details are logged, never returned)       |
 
@@ -98,6 +98,7 @@ There are no user accounts: a reservation carries a free-text `driverName`, and 
 - **UK time zone.** Intervals are grouped by their date in `Europe/London`, not UTC, so "today" is correct during BST. The frontend also displays times in UK time.
 - **Resilient upstream client.** `CarbonIntensityClient` has connect/read timeouts, turns HTTP errors, timeouts, malformed JSON and empty bodies into one `UpstreamUnavailableException` (HTTP 502), and caches successful responses for 10 minutes (Caffeine), so page loads don't hit the API every time. Failures are never cached.
 - **The upstream is not trusted blindly.** `CarbonIntensityClient` keeps only well-formed intervals: shares between 0 and 100, a non-empty mix, exactly 30 minutes long, inside the requested range, no duplicates. Anything else is dropped (and logged) instead of silently distorting an average, and if nothing usable is left the client answers 502.
+- **The best window can always be reserved.** The search starts at the next half-hour boundary, not at the interval that is already running, so the suggested start is never in the past and "Reserve this window" cannot be refused for that reason. The tests pin the boundary cases (mid-interval, exactly on the boundary, a fraction of a second after it).
 - **Gaps in the data.** The charging-window search only considers windows made of consecutive intervals, and fails with a 502 (not a crash) if the API returns fewer intervals than the window needs.
 - **API boundary quirk.** The Carbon Intensity API also returns the interval that *ends* at `from`; the client hides this by nudging the start by one minute, so callers just ask for "intervals between A and B".
 - **Declarative validation.** The 1–6 range is `@Min`/`@Max` on the controller parameter, so it is visible in the endpoint signature.

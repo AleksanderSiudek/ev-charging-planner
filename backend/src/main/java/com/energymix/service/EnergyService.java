@@ -5,13 +5,12 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
-import java.util.Arrays;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
-import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Service;
 
@@ -47,109 +46,96 @@ public class EnergyService {
         var from = today.atStartOfDay(zone).toInstant();
         var to = today.plusDays(MIX_DAYS).atStartOfDay(zone).toInstant();
 
-        return groupByLocalDate(client.fetchGeneration(from, to)).entrySet().stream()
-                .map(day -> toDayMix(day.getKey(), day.getValue()))
-                .toList();
+        // Group the 30-minute intervals by their date in UK time (TreeMap keeps the days in order).
+        Map<LocalDate, List<GenerationPeriod>> periodsByDay = new TreeMap<>();
+        for (GenerationPeriod period : client.fetchGeneration(from, to)) {
+            var date = period.from().atZone(zone).toLocalDate();
+            periodsByDay.computeIfAbsent(date, day -> new ArrayList<>()).add(period);
+        }
+
+        List<DayMixDto> days = new ArrayList<>();
+        for (var day : periodsByDay.entrySet()) {
+            var fuelAverages = averageByFuel(day.getValue());
+            days.add(new DayMixDto(day.getKey(), fuelAverages, sumCleanFuels(fuelAverages)));
+        }
+        return days;
     }
 
     public ChargingWindowDto findOptimalChargingWindow(int durationHours) {
-        var from = floorToInterval(clock.instant());
-        var periods = client.fetchGeneration(from, from.plus(FORECAST_HORIZON)).stream()
-                .sorted(Comparator.comparing(GenerationPeriod::from))
-                .toList();
+        var from = nextIntervalStart(clock.instant());
+        // The client returns an unmodifiable list, so copy it before sorting.
+        List<GenerationPeriod> periods = new ArrayList<>(client.fetchGeneration(from, from.plus(FORECAST_HORIZON)));
+        periods.sort(Comparator.comparing(GenerationPeriod::from));
 
         int windowSize = durationHours * INTERVALS_PER_HOUR;
-        int bestStart = findBestWindowStart(periods, windowSize);
+        int bestStart = -1;
+        double bestSum = Double.NEGATIVE_INFINITY;
 
+        // Try every window and keep the one with the most clean energy; ">" means the earliest one wins a tie.
+        for (int start = 0; start + windowSize <= periods.size(); start++) {
+            if (!hasNoGaps(periods, start, windowSize)) {
+                continue;
+            }
+            double sum = 0;
+            for (int i = start; i < start + windowSize; i++) {
+                sum += cleanEnergyOf(periods.get(i));
+            }
+            if (sum > bestSum) {
+                bestSum = sum;
+                bestStart = start;
+            }
+        }
+
+        if (bestStart < 0) {
+            throw new UpstreamUnavailableException("Energy data provider returned too little forecast data");
+        }
         var first = periods.get(bestStart);
         var last = periods.get(bestStart + windowSize - 1);
-        return new ChargingWindowDto(first.from(), last.to(), averageCleanEnergy(periods, bestStart, windowSize));
-    }
-
-    private Map<LocalDate, List<GenerationPeriod>> groupByLocalDate(List<GenerationPeriod> periods) {
-        return periods.stream().collect(Collectors.groupingBy(
-                period -> period.from().atZone(zone).toLocalDate(),
-                TreeMap::new,
-                Collectors.toList()));
-    }
-
-    private DayMixDto toDayMix(LocalDate date, List<GenerationPeriod> dayPeriods) {
-        var fuelAverages = averageByFuel(dayPeriods);
-        return new DayMixDto(date, fuelAverages, sumCleanFuels(fuelAverages));
+        return new ChargingWindowDto(first.from(), last.to(), bestSum / windowSize);
     }
 
     private Map<FuelType, Double> averageByFuel(List<GenerationPeriod> periods) {
         Map<FuelType, Double> totals = new EnumMap<>(FuelType.class);
-        periods.forEach(period -> period.generationMix()
-                .forEach(mix -> totals.merge(mix.fuel(), mix.perc(), Double::sum)));
+        for (GenerationPeriod period : periods) {
+            for (FuelMix mix : period.generationMix()) {
+                totals.merge(mix.fuel(), mix.perc(), Double::sum);
+            }
+        }
         totals.replaceAll((fuel, total) -> total / periods.size());
         return totals;
     }
 
     private double sumCleanFuels(Map<FuelType, Double> fuelShares) {
-        return fuelShares.entrySet().stream()
-                .filter(entry -> entry.getKey().isClean())
-                .mapToDouble(Map.Entry::getValue)
-                .sum();
+        double sum = 0;
+        for (var share : fuelShares.entrySet()) {
+            if (share.getKey().isClean()) {
+                sum += share.getValue();
+            }
+        }
+        return sum;
     }
 
     private double cleanEnergyOf(GenerationPeriod period) {
-        return period.generationMix().stream()
-                .filter(mix -> mix.fuel().isClean())
-                .mapToDouble(FuelMix::perc)
-                .sum();
+        double sum = 0;
+        for (FuelMix mix : period.generationMix()) {
+            if (mix.fuel().isClean()) {
+                sum += mix.perc();
+            }
+        }
+        return sum;
     }
 
-    private Instant floorToInterval(Instant instant) {
+    /** The first half-hour boundary at or after the instant, so the best window never starts in the past. */
+    private Instant nextIntervalStart(Instant instant) {
         long intervalSeconds = INTERVAL.toSeconds();
-        return Instant.ofEpochSecond(Math.floorDiv(instant.getEpochSecond(), intervalSeconds) * intervalSeconds);
+        long seconds = instant.getEpochSecond() + (instant.getNano() > 0 ? 1 : 0);
+        return Instant.ofEpochSecond(Math.ceilDiv(seconds, intervalSeconds) * intervalSeconds);
     }
 
-    /** Sliding window over the clean-energy share of each interval; the earliest best window wins. */
-    private int findBestWindowStart(List<GenerationPeriod> periods, int windowSize) {
-        if (periods.size() < windowSize) {
-            throw notEnoughData();
-        }
-        double[] clean = periods.stream().mapToDouble(this::cleanEnergyOf).toArray();
-
-        double windowSum = sumOfFirstWindow(clean, windowSize);
-
-        int bestStart = -1;
-        double bestSum = Double.NEGATIVE_INFINITY;
-        for (int start = 0; start + windowSize <= periods.size(); start++) {
-            if (start > 0) {
-                windowSum += clean[start + windowSize - 1] - clean[start - 1];
-            }
-            if (isContiguous(periods, start, windowSize) && windowSum > bestSum) {
-                bestSum = windowSum;
-                bestStart = start;
-            }
-        }
-        if (bestStart < 0) {
-            throw notEnoughData();
-        }
-        return bestStart;
-    }
-
-    private double sumOfFirstWindow(double[] values, int windowSize) {
-        return Arrays.stream(values, 0, windowSize).sum();
-    }
-
-    /** A window is only valid if the API returned every interval in it (no gaps). */
-    private boolean isContiguous(List<GenerationPeriod> periods, int start, int windowSize) {
+    /** A window is only valid if the API returned every interval in it: n intervals must span exactly n * 30 min. */
+    private boolean hasNoGaps(List<GenerationPeriod> periods, int start, int windowSize) {
         var windowStart = periods.get(start).from();
         var windowEnd = periods.get(start + windowSize - 1).to();
         return Duration.between(windowStart, windowEnd).equals(INTERVAL.multipliedBy(windowSize));
-    }
-
-    private double averageCleanEnergy(List<GenerationPeriod> periods, int start, int windowSize) {
-        return periods.subList(start, start + windowSize).stream()
-                .mapToDouble(this::cleanEnergyOf)
-                .average()
-                .orElseThrow(EnergyService::notEnoughData);
-    }
-
-    private static UpstreamUnavailableException notEnoughData() {
-        return new UpstreamUnavailableException("Energy data provider returned too little forecast data");
     }
 }

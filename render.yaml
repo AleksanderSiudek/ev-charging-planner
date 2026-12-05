@@ -3,7 +3,10 @@ services:
   - type: web
     name: energy-mix-backend
     runtime: docker
+    plan: free
     dockerfilePath: ./backend/Dockerfile
+    # The Dockerfile copies pom.xml and src/ relative to backend/, so that folder is the build context.
+    dockerContext: ./backend
     # Render injects PORT itself; application.properties reads it via ${PORT:8080}.
     envVars:
       # Browser origin(s) allowed to call the API. Set to the frontend's public URL.
