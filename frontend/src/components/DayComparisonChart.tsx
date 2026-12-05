@@ -1,7 +1,7 @@
 import { BarElement, CategoryScale, Chart as ChartJS, Legend, LinearScale, Tooltip } from 'chart.js';
 import { Bar } from 'react-chartjs-2';
 import { useI18n } from '../i18n/I18nContext';
-import { DAY_LABEL_KEYS } from '../lib/dayLabels';
+import { dayLabel } from '../lib/dayLabels';
 import { CHART_PALETTES, FUEL_COLORS } from '../lib/fuelColors';
 import { useTheme } from '../theme/ThemeContext';
 import { FUEL_TYPES } from '../types';
@@ -16,7 +16,7 @@ export default function DayComparisonChart({ days }: { days: DayMixDto[] }) {
   const palette = CHART_PALETTES[theme];
 
   const data = {
-    labels: days.map((day, i) => (DAY_LABEL_KEYS[i] ? t(DAY_LABEL_KEYS[i]) : day.date)),
+    labels: days.map(day => dayLabel(day.date, t)),
     datasets: FUEL_TYPES.map(fuel => ({
       label: t(`fuel.${fuel}`),
       data: days.map(day => day.fuelAverages[fuel] ?? 0),

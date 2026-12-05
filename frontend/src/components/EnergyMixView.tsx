@@ -1,7 +1,7 @@
 import { describeError } from '../i18n/describeError';
 import { useI18n } from '../i18n/I18nContext';
 import { useEnergyMix } from '../hooks/useEnergyMix';
-import { DAY_LABEL_KEYS } from '../lib/dayLabels';
+import { dayLabel } from '../lib/dayLabels';
 import { formatDay } from '../lib/time';
 import type { DayMixDto } from '../types';
 import DayComparisonChart from './DayComparisonChart';
@@ -37,7 +37,7 @@ export default function EnergyMixView() {
         {mixes.map((day, i) => (
           <li key={day.date} className={i === cleanest ? 'is-cleanest' : undefined}>
             <span className="day-summary-day">
-              {DAY_LABEL_KEYS[i] ? t(DAY_LABEL_KEYS[i]) : day.date}
+              {dayLabel(day.date, t)}
               <small>{formatDay(day.date, locale, { weekday: 'short', day: 'numeric', month: 'short' })}</small>
             </span>
             <strong className="day-summary-value">{day.cleanEnergyPercentage.toFixed(1)}%</strong>
@@ -51,7 +51,7 @@ export default function EnergyMixView() {
 
       <div className="charts-grid">
         {mixes.map((day, i) => (
-          <EnergyPieChart key={day.date} day={day} index={i} isCleanest={i === cleanest} />
+          <EnergyPieChart key={day.date} day={day} isCleanest={i === cleanest} />
         ))}
       </div>
 

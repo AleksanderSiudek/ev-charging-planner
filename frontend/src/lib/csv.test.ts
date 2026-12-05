@@ -37,6 +37,14 @@ describe('toCsv', () => {
     expect(csv).toContain(",'+48 123");
   });
 
+  it('also neutralises a formula that is preceded by spaces', () => {
+    const csv = toCsv([
+      reservation(1, '2024-01-15T14:00:00Z', '2024-01-15T15:00:00Z', { driverName: '  =1+1' }),
+    ]);
+
+    expect(csv).toContain(",'  =1+1");
+  });
+
   it('keeps Polish characters intact', () => {
     expect(toCsv([reservation(1, '2024-01-15T14:00:00Z', '2024-01-15T15:00:00Z', { driverName: 'Zażółć Gęślą' })])).toContain(
       'Zażółć Gęślą',

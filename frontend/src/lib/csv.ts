@@ -2,8 +2,8 @@ import type { Reservation } from '../types';
 
 const HEADER = ['id', 'charger', 'start', 'end', 'hours', 'driver'];
 
-// A cell starting with one of these is executed as a formula by spreadsheet apps.
-const FORMULA_PREFIX = /^[=+\-@\t\r]/;
+// A cell starting with one of these (after optional whitespace) can be executed as a formula by spreadsheet apps.
+const FORMULA_PREFIX = /^\s*[=+\-@]|^[\t\r]/;
 
 function escapeCell(value: string | number): string {
   let text = String(value);

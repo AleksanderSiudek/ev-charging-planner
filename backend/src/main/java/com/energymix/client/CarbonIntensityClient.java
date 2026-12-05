@@ -26,6 +26,8 @@ public class CarbonIntensityClient {
 
     private static final Logger log = LoggerFactory.getLogger(CarbonIntensityClient.class);
     private static final Duration INTERVAL = Duration.ofMinutes(30);
+    // the real shares add up to 99.7-100.2 because of rounding; much more means a doubled fuel
+    private static final double MAX_TOTAL_PERCENT = 101;
     private static final DateTimeFormatter API_FORMAT = DateTimeFormatter
             .ofPattern("yyyy-MM-dd'T'HH:mm'Z'")
             .withZone(ZoneOffset.UTC);
@@ -85,11 +87,13 @@ public class CarbonIntensityClient {
         if (period.generationMix().isEmpty()) {
             return false;
         }
+        double total = 0;
         for (FuelMix mix : period.generationMix()) {
             if (!Double.isFinite(mix.perc()) || mix.perc() < 0 || mix.perc() > 100) {
                 return false;
             }
+            total += mix.perc();
         }
-        return true;
+        return total <= MAX_TOTAL_PERCENT;
     }
 }

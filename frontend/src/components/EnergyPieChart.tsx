@@ -1,7 +1,7 @@
 import { ArcElement, Chart as ChartJS, Legend, Tooltip } from 'chart.js';
 import { Pie } from 'react-chartjs-2';
 import { useI18n } from '../i18n/I18nContext';
-import { DAY_LABEL_KEYS } from '../lib/dayLabels';
+import { dayLabel } from '../lib/dayLabels';
 import { CHART_PALETTES, FUEL_COLORS } from '../lib/fuelColors';
 import { useTheme } from '../theme/ThemeContext';
 import { FUEL_TYPES } from '../types';
@@ -11,11 +11,10 @@ ChartJS.register(ArcElement, Tooltip, Legend);
 
 interface Props {
   day: DayMixDto;
-  index: number;
   isCleanest?: boolean;
 }
 
-export default function EnergyPieChart({ day, index, isCleanest = false }: Props) {
+export default function EnergyPieChart({ day, isCleanest = false }: Props) {
   const { t } = useI18n();
   const { theme } = useTheme();
   const palette = CHART_PALETTES[theme];
@@ -54,7 +53,7 @@ export default function EnergyPieChart({ day, index, isCleanest = false }: Props
 
   return (
     <div className={`pie-card${isCleanest ? ' is-cleanest' : ''}`}>
-      <h3>{DAY_LABEL_KEYS[index] ? t(DAY_LABEL_KEYS[index]) : day.date}</h3>
+      <h3>{dayLabel(day.date, t)}</h3>
       <p className="date-label">{day.date}</p>
       <Pie data={data} options={options} role="img" aria-label={t('mix.chartLabel', { date: day.date })} />
       <p className={`clean-badge level-${cleanLevel}`}>

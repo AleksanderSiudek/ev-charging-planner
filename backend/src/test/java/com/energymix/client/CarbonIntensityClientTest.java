@@ -134,6 +134,24 @@ class CarbonIntensityClientTest {
     }
 
     @Test
+    void fetchGeneration_dropsIntervalsWhoseSharesAddUpToMoreThan100Percent() {
+        respondWith(FIRST,
+                period("2024-01-15T00:30Z", "2024-01-15T01:00Z",
+                        "[{\"fuel\":\"wind\",\"perc\":60},{\"fuel\":\"wind\",\"perc\":60}]"));
+
+        assertThat(client.fetchGeneration(FROM, TO)).extracting("from")
+                .containsExactly(Instant.parse("2024-01-15T00:00:00Z"));
+    }
+
+    @Test
+    void fetchGeneration_keepsIntervalsWhoseSharesAreRoundedSlightlyOver100() {
+        respondWith(period("2024-01-15T00:00Z", "2024-01-15T00:30Z",
+                "[{\"fuel\":\"wind\",\"perc\":60.1},{\"fuel\":\"gas\",\"perc\":40.1}]"));
+
+        assertThat(client.fetchGeneration(FROM, TO)).hasSize(1);
+    }
+
+    @Test
     void fetchGeneration_dropsIntervalsWithoutAnyMix() {
         respondWith(FIRST, period("2024-01-15T00:30Z", "2024-01-15T01:00Z", "[]"));
 
