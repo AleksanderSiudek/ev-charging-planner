@@ -4,7 +4,7 @@ Web app for electric-car drivers in the UK. It shows how green the electricity m
 
 - **Backend:** Java 21, Spring Boot 3.3, Maven, PostgreSQL (Neon), Flyway
 - **Frontend:** React 19, TypeScript, Vite, Chart.js
-- **Live app:** _add the Render URL here after deploying_
+- **Live app:** https://energy-mix-frontend-d4cf.onrender.com (free tier: the first request after a break can take up to a minute while the backend wakes up)
 
 The two apps live in `backend/` and `frontend/` and only talk over the HTTP API. More detail in [`backend/README.md`](backend/README.md) and [`frontend/README.md`](frontend/README.md).
 
