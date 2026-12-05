@@ -4,10 +4,10 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
-import java.util.LinkedHashMap;
+import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
-import java.util.function.Function;
-import java.util.stream.Collectors;
+import java.util.Set;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -17,6 +17,7 @@ import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 
 import com.energymix.exception.UpstreamUnavailableException;
+import com.energymix.model.api.FuelMix;
 import com.energymix.model.api.GenerationPeriod;
 import com.energymix.model.api.GenerationResponse;
 
@@ -62,11 +63,14 @@ public class CarbonIntensityClient {
             throw new UpstreamUnavailableException("Energy data provider returned no data");
         }
 
-        var usable = List.copyOf(response.data().stream()
-                .filter(period -> isUsable(period, from, to))
-                .collect(Collectors.toMap(GenerationPeriod::from, Function.identity(), (first, duplicate) -> first,
-                        LinkedHashMap::new))
-                .values());
+        // A bad interval is skipped, and so is a second interval with the same start.
+        List<GenerationPeriod> usable = new ArrayList<>();
+        Set<Instant> seenStarts = new HashSet<>();
+        for (GenerationPeriod period : response.data()) {
+            if (isUsable(period, from, to) && seenStarts.add(period.from())) {
+                usable.add(period);
+            }
+        }
         if (usable.size() < response.data().size()) {
             log.warn("Dropped {} unusable intervals out of {} for {} - {}",
                     response.data().size() - usable.size(), response.data().size(), apiFrom, apiTo);
@@ -74,19 +78,25 @@ public class CarbonIntensityClient {
         if (usable.isEmpty()) {
             throw new UpstreamUnavailableException("Energy data provider returned no usable data");
         }
-        return usable;
+        return List.copyOf(usable);
     }
 
-    /**
-     * We do not trust the upstream blindly: a wrong interval would silently distort the averages or the best
-     * window, so only well-formed intervals inside the requested range are kept (the callers already cope with gaps).
-     */
+    /** We do not trust the upstream blindly: a wrong interval would distort the averages or the best window. */
     private static boolean isUsable(GenerationPeriod period, Instant from, Instant to) {
-        return !period.from().isBefore(from)
-                && !period.to().isAfter(to)
-                && Duration.between(period.from(), period.to()).equals(INTERVAL)
-                && !period.generationMix().isEmpty()
-                && period.generationMix().stream()
-                        .allMatch(mix -> Double.isFinite(mix.perc()) && mix.perc() >= 0 && mix.perc() <= 100);
+        if (period.from().isBefore(from) || period.to().isAfter(to)) {
+            return false;
+        }
+        if (!Duration.between(period.from(), period.to()).equals(INTERVAL)) {
+            return false;
+        }
+        if (period.generationMix().isEmpty()) {
+            return false;
+        }
+        for (FuelMix mix : period.generationMix()) {
+            if (!Double.isFinite(mix.perc()) || mix.perc() < 0 || mix.perc() > 100) {
+                return false;
+            }
+        }
+        return true;
     }
 }

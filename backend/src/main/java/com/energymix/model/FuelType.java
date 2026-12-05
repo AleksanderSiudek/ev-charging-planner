@@ -1,6 +1,5 @@
 package com.energymix.model;
 
-import java.util.Arrays;
 import java.util.Locale;
 
 import com.fasterxml.jackson.annotation.JsonCreator;
@@ -36,9 +35,11 @@ public enum FuelType {
     /** A fuel we don't know yet must not break parsing, so it is reported as OTHER. */
     @JsonCreator
     static FuelType fromApiName(String value) {
-        return Arrays.stream(values())
-                .filter(fuel -> fuel.apiName().equalsIgnoreCase(value))
-                .findFirst()
-                .orElse(OTHER);
+        for (FuelType fuel : values()) {
+            if (fuel.apiName().equalsIgnoreCase(value)) {
+                return fuel;
+            }
+        }
+        return OTHER;
     }
 }

@@ -1,4 +1,4 @@
-import { useCallback, useEffect } from 'react';
+import { useEffect } from 'react';
 import { cancelReservation, createReservation, fetchReservations } from '../api';
 import type { CreateReservationRequest } from '../types';
 import { useAsyncAction } from './useAsyncAction';
@@ -22,28 +22,20 @@ export function useReservations() {
     void loadList();
   }, [loadList]);
 
-  const reload = useCallback(() => {
-    void loadList();
-  }, [loadList]);
+  const reload = () => void loadList();
 
-  const createAndReload = useCallback(
-    async (request: CreateReservationRequest) => {
-      const created = await runCreate(request);
-      if (created) await loadList();
-      return created;
-    },
-    [runCreate, loadList],
-  );
+  const createAndReload = async (request: CreateReservationRequest) => {
+    const created = await runCreate(request);
+    if (created) await loadList();
+    return created;
+  };
 
-  const cancelAndReload = useCallback(
-    async (id: number) => {
-      const cancelled = await runCancel(id);
-      // Reload even after a failure: the reservation may already be gone or changed.
-      await loadList();
-      return cancelled;
-    },
-    [runCancel, loadList],
-  );
+  const cancelAndReload = async (id: number) => {
+    const cancelled = await runCancel(id);
+    // Reload even after a failure: the reservation may already be gone or changed.
+    await loadList();
+    return cancelled;
+  };
 
   return {
     reservations: list.data,

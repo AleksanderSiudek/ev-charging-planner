@@ -42,7 +42,12 @@ async function toApiError(res: Response): Promise<ApiError> {
   return new ApiError(body.message ?? '', res.status, body.code);
 }
 
-async function request<T>(method: string, path: string, body?: unknown, signal?: AbortSignal): Promise<T> {
+interface RequestOptions {
+  method?: 'GET' | 'POST' | 'DELETE'; // GET when left out
+  body?: unknown;
+}
+
+async function request<T>(path: string, signal?: AbortSignal, { method = 'GET', body }: RequestOptions = {}): Promise<T> {
   let res: Response;
   try {
     res = await fetch(BASE + path, {
@@ -62,20 +67,17 @@ async function request<T>(method: string, path: string, body?: unknown, signal?:
   return (await res.json()) as T;
 }
 
-export const fetchEnergyMix = (signal?: AbortSignal) =>
-  request<DayMixDto[]>('GET', '/api/energy-mix', undefined, signal);
+export const fetchEnergyMix = (signal?: AbortSignal) => request<DayMixDto[]>('/api/energy-mix', signal);
 
 export const fetchChargingWindow = (hours: number, signal?: AbortSignal) =>
-  request<ChargingWindowDto>('GET', `/api/charging-window?hours=${hours}`, undefined, signal);
+  request<ChargingWindowDto>(`/api/charging-window?hours=${hours}`, signal);
 
-export const fetchChargers = (signal?: AbortSignal) =>
-  request<Charger[]>('GET', '/api/chargers', undefined, signal);
+export const fetchChargers = (signal?: AbortSignal) => request<Charger[]>('/api/chargers', signal);
 
-export const fetchReservations = (signal?: AbortSignal) =>
-  request<Reservation[]>('GET', '/api/reservations', undefined, signal);
+export const fetchReservations = (signal?: AbortSignal) => request<Reservation[]>('/api/reservations', signal);
 
 export const createReservation = (reservation: CreateReservationRequest, signal?: AbortSignal) =>
-  request<Reservation>('POST', '/api/reservations', reservation, signal);
+  request<Reservation>('/api/reservations', signal, { method: 'POST', body: reservation });
 
 export const cancelReservation = (id: number, signal?: AbortSignal) =>
-  request<void>('DELETE', `/api/reservations/${id}`, undefined, signal);
+  request<void>(`/api/reservations/${id}`, signal, { method: 'DELETE' });

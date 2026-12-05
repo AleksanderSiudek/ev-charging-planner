@@ -1,7 +1,8 @@
 package com.energymix.exception;
 
 import java.time.Clock;
-import java.util.stream.Collectors;
+import java.util.ArrayList;
+import java.util.List;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -60,20 +61,23 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     @Override
     protected ResponseEntity<Object> handleHandlerMethodValidationException(
             HandlerMethodValidationException ex, HttpHeaders headers, HttpStatusCode status, WebRequest request) {
-        var message = ex.getAllValidationResults().stream()
-                .flatMap(result -> result.getResolvableErrors().stream()
-                        .map(error -> result.getMethodParameter().getParameterName() + " " + error.getDefaultMessage()))
-                .collect(Collectors.joining("; "));
-        return respond(HttpStatus.BAD_REQUEST, ErrorCode.INVALID_PARAMETER, message);
+        List<String> problems = new ArrayList<>();
+        for (var result : ex.getAllValidationResults()) {
+            for (var error : result.getResolvableErrors()) {
+                problems.add(result.getMethodParameter().getParameterName() + " " + error.getDefaultMessage());
+            }
+        }
+        return respond(HttpStatus.BAD_REQUEST, ErrorCode.INVALID_PARAMETER, String.join("; ", problems));
     }
 
     @Override
     protected ResponseEntity<Object> handleMethodArgumentNotValid(
             MethodArgumentNotValidException ex, HttpHeaders headers, HttpStatusCode status, WebRequest request) {
-        var message = ex.getBindingResult().getFieldErrors().stream()
-                .map(error -> error.getField() + " " + error.getDefaultMessage())
-                .collect(Collectors.joining("; "));
-        return respond(HttpStatus.BAD_REQUEST, ErrorCode.INVALID_PARAMETER, message);
+        List<String> problems = new ArrayList<>();
+        for (var error : ex.getBindingResult().getFieldErrors()) {
+            problems.add(error.getField() + " " + error.getDefaultMessage());
+        }
+        return respond(HttpStatus.BAD_REQUEST, ErrorCode.INVALID_PARAMETER, String.join("; ", problems));
     }
 
     @Override

@@ -48,7 +48,7 @@ The port comes from `PORT` (default 8080). Everything else is configured through
 | Package (`com.energymix`) | Responsibility |
 |---|---|
 | `controller` | HTTP layer only: request validation (`@Valid`, `@Min`/`@Max`), status codes and delegating to the service |
-| `service` | Business logic: grouping by UK date, daily averages, sliding-window search (`EnergyService`) and the booking rules (`ReservationService`) |
+| `service` | Business logic: grouping by UK date, daily averages, best-window search (`EnergyService`) and the booking rules (`ReservationService`) |
 | `repository` | Spring Data repositories for chargers and reservations, incl. the overlap query |
 | `client` | The only class that talks to the Carbon Intensity API: timeouts, error translation, caching |
 | `exception` | `ApiError` (the one error body), `ErrorCode` and `GlobalExceptionHandler` |
@@ -57,7 +57,7 @@ The port comes from `PORT` (default 8080). Everything else is configured through
 
 ## Decisions worth knowing
 
-- **Sliding window.** The charging window is found in one pass over the 30-minute intervals, so it is linear in the number of intervals. A window is accepted only if its intervals are consecutive, so gaps in the API data can never produce a wrong answer.
+- **Best window by simple search.** Every possible window of the 30-minute intervals is summed and the best one wins (the earliest on a tie). With at most 96 intervals and 12 per window that is a few hundred additions, so I chose the obvious loop over a cleverer running sum. A window is accepted only if its intervals are consecutive, so gaps in the API data can never produce a wrong answer.
 - **UK local dates.** "Today" and the per-day grouping use `Europe/London`, not UTC, so they stay correct during summer time.
 - **Failures are not our 500.** If the Carbon Intensity API fails, times out or returns too little data, the client answers 502 `UPSTREAM_UNAVAILABLE`. Successful responses are cached for 10 minutes; failures are never cached.
 - **One error shape.** Every error, including framework ones such as an unknown path, goes through `GlobalExceptionHandler` and comes out as `ApiError`.

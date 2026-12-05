@@ -46,11 +46,6 @@ export default function ReservationForm({
   const [errors, setErrors] = useState<ReservationErrors>({});
   const [confirmation, setConfirmation] = useState<string | null>(null);
 
-  const edited = <V,>(setter: (value: V) => void) => (value: V) => {
-    setter(value);
-    setConfirmation(null);
-  };
-
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
     const found = validateReservation({ chargerId, start, hours, driverName });
@@ -87,7 +82,10 @@ export default function ReservationForm({
         <select
           id={fieldId('charger')}
           value={chargerId}
-          onChange={e => edited(setChargerId)(e.target.value)}
+          onChange={e => {
+            setChargerId(e.target.value);
+            setConfirmation(null);
+          }}
           aria-invalid={Boolean(errors.chargerId)}
           aria-describedby={describedBy('chargerId')}
         >
@@ -107,7 +105,10 @@ export default function ReservationForm({
           type="datetime-local"
           step={SLOT_MINUTES * 60}
           value={start}
-          onChange={e => edited(setStart)(e.target.value)}
+          onChange={e => {
+            setStart(e.target.value);
+            setConfirmation(null);
+          }}
           aria-invalid={Boolean(errors.start)}
           aria-describedby={`${fieldId('start')}-hint${errors.start ? ` ${fieldId('start')}-error` : ''}`}
         />
@@ -120,7 +121,10 @@ export default function ReservationForm({
         <select
           id={fieldId('hours')}
           value={hours}
-          onChange={e => edited(setHours)(Number(e.target.value))}
+          onChange={e => {
+            setHours(Number(e.target.value));
+            setConfirmation(null);
+          }}
           aria-invalid={Boolean(errors.hours)}
           aria-describedby={describedBy('hours')}
         >
