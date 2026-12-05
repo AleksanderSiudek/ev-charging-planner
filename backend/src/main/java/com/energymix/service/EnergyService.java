@@ -5,6 +5,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.EnumMap;
@@ -125,9 +126,11 @@ public class EnergyService {
 
     // First half-hour boundary at or after the instant
     private Instant nextIntervalStart(Instant instant) {
-        long intervalSeconds = INTERVAL.toSeconds();
-        long seconds = instant.getEpochSecond() + (instant.getNano() > 0 ? 1 : 0);
-        return Instant.ofEpochSecond(Math.ceilDiv(seconds, intervalSeconds) * intervalSeconds);
+        var start = instant.truncatedTo(ChronoUnit.HOURS);
+        while (start.isBefore(instant)) {
+            start = start.plus(INTERVAL);
+        }
+        return start;
     }
 
     // n intervals must span exactly n * 30 min, otherwise the API skipped one

@@ -44,6 +44,20 @@ public class CarbonIntensityClient {
         var apiFrom = API_FORMAT.format(from.plus(Duration.ofMinutes(1)));
         var apiTo = API_FORMAT.format(to);
 
+        List<GenerationPeriod> received = download(apiFrom, apiTo);
+        List<GenerationPeriod> usable = keepUsable(received, from, to);
+
+        if (usable.size() < received.size()) {
+            log.warn("Dropped {} unusable intervals out of {} for {} - {}",
+                    received.size() - usable.size(), received.size(), apiFrom, apiTo);
+        }
+        if (usable.isEmpty()) {
+            throw new UpstreamUnavailableException("Energy data provider returned no usable data");
+        }
+        return usable;
+    }
+
+    private List<GenerationPeriod> download(String apiFrom, String apiTo) {
         GenerationResponse response;
         try {
             response = restClient.get()
@@ -59,31 +73,27 @@ public class CarbonIntensityClient {
             log.warn("Carbon Intensity API returned no data for {} - {}", apiFrom, apiTo);
             throw new UpstreamUnavailableException("Energy data provider returned no data");
         }
+        return response.data();
+    }
 
+    private List<GenerationPeriod> keepUsable(List<GenerationPeriod> periods, Instant from, Instant to) {
         List<GenerationPeriod> usable = new ArrayList<>();
         Set<Instant> seenStarts = new HashSet<>();
-        for (GenerationPeriod period : response.data()) {
+        for (GenerationPeriod period : periods) {
             if (isUsable(period, from, to) && seenStarts.add(period.from())) {
                 usable.add(period);
             }
-        }
-        if (usable.size() < response.data().size()) {
-            log.warn("Dropped {} unusable intervals out of {} for {} - {}",
-                    response.data().size() - usable.size(), response.data().size(), apiFrom, apiTo);
-        }
-        if (usable.isEmpty()) {
-            throw new UpstreamUnavailableException("Energy data provider returned no usable data");
         }
         return List.copyOf(usable);
     }
 
     private static boolean isUsable(GenerationPeriod period, Instant from, Instant to) {
-        if (period.from().isBefore(from) || period.to().isAfter(to)) {
-            return false;
-        }
-        if (!Duration.between(period.from(), period.to()).equals(INTERVAL)) {
-            return false;
-        }
+        boolean insideRange = !period.from().isBefore(from) && !period.to().isAfter(to);
+        boolean halfAnHour = Duration.between(period.from(), period.to()).equals(INTERVAL);
+        return insideRange && halfAnHour && hasValidShares(period);
+    }
+
+    private static boolean hasValidShares(GenerationPeriod period) {
         if (period.generationMix().isEmpty()) {
             return false;
         }
