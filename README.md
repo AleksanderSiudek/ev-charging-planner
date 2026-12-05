@@ -1,5 +1,7 @@
 # EV Charging Planner
 
+![CI](https://github.com/AleksanderSiudek/ev-charging-planner/actions/workflows/ci.yml/badge.svg)
+
 Web app for electric-car drivers in the UK. It shows how green the electricity mix is over the next three days (data from the [Carbon Intensity API](https://carbonintensity.org.uk/)), finds the cleanest time to charge and lets you reserve a charger.
 
 - **Backend:** Java 21, Spring Boot 3.3, Maven, PostgreSQL (Neon), Flyway
