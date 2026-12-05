@@ -7,12 +7,7 @@ interface AsyncState<T> {
   error: Error | null;
 }
 
-/**
- * Runs an async action with loading/error state. Starting a new run aborts the
- * previous request, and unmounting aborts whatever is still in flight.
- * `run` resolves to true when the action succeeded (and was not superseded), so callers can chain follow-ups.
- * `action` must be a stable reference (a module-level function).
- */
+// Loading/error state for a request. A new run aborts the previous one; `action` must be a stable function.
 export function useAsyncAction<A extends unknown[], T>(
   action: (signal: AbortSignal, ...args: A) => Promise<T>,
 ) {

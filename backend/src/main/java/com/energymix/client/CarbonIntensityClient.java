@@ -36,14 +36,9 @@ public class CarbonIntensityClient {
         this.restClient = restClient;
     }
 
-    /**
-     * Returns the 30-minute intervals that start at or after {@code from} and end at or before {@code to}.
-     * Results are cached; failures are not.
-     */
     @Cacheable("generation")
     public List<GenerationPeriod> fetchGeneration(Instant from, Instant to) {
-        // The API also returns the interval that *ends* exactly at "from", so nudge the start
-        // by a minute to get an inclusive start boundary. "to" already means "last interval ends here".
+        // The API also returns the interval that ends exactly at "from", so start one minute later
         var apiFrom = API_FORMAT.format(from.plus(Duration.ofMinutes(1)));
         var apiTo = API_FORMAT.format(to);
 
@@ -63,7 +58,6 @@ public class CarbonIntensityClient {
             throw new UpstreamUnavailableException("Energy data provider returned no data");
         }
 
-        // A bad interval is skipped, and so is a second interval with the same start.
         List<GenerationPeriod> usable = new ArrayList<>();
         Set<Instant> seenStarts = new HashSet<>();
         for (GenerationPeriod period : response.data()) {
@@ -81,7 +75,6 @@ public class CarbonIntensityClient {
         return List.copyOf(usable);
     }
 
-    /** We do not trust the upstream blindly: a wrong interval would distort the averages or the best window. */
     private static boolean isUsable(GenerationPeriod period, Instant from, Instant to) {
         if (period.from().isBefore(from) || period.to().isAfter(to)) {
             return false;

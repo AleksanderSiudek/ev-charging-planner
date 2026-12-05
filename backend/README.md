@@ -2,7 +2,7 @@
 
 Spring Boot 3.3 REST API (Java 21, Maven). It reads the UK generation mix from the [Carbon Intensity API](https://carbonintensity.org.uk/) and exposes the average mix per day and the cleanest EV charging window. It also stores chargers and reservations in PostgreSQL and enforces the booking rules (1–6 hours, not in the past, no overlap per charger).
 
-The endpoints, error format and configuration options are documented in the [root README](../README.md#api). This file covers how to run and navigate the backend.
+The endpoints and error format are in the [root README](../README.md#api). This file covers how to run and navigate the backend.
 
 ## Database
 
@@ -41,7 +41,21 @@ docker build -t energy-mix-backend .
 docker run -p 8080:8080 energy-mix-backend
 ```
 
-The port comes from `PORT` (default 8080). Everything else is configured through `application.properties` or `ENERGYMIX_*` environment variables, see [Configuration](../README.md#configuration).
+The port comes from `PORT` (default 8080). Everything else is configured through `application.properties` or the environment variables below.
+
+## Configuration
+
+Settings live in `application.properties` and can be overridden with environment variables.
+
+| Property                          | Environment variable                  | Default                                  |
+|-----------------------------------|----------------------------------------|-------------------------------------------|
+| `server.port`                     | `PORT`                                 | `8080`                                    |
+| `energymix.carbon-api.base-url`   | `ENERGYMIX_CARBONAPI_BASEURL`          | `https://api.carbonintensity.org.uk`      |
+| `energymix.carbon-api.connect-timeout` / `read-timeout` | `ENERGYMIX_CARBONAPI_CONNECTTIMEOUT` / `..._READTIMEOUT` | `2s` / `5s` |
+| `energymix.cors.allowed-origins`  | `ENERGYMIX_CORS_ALLOWED_ORIGINS` (comma-separated) | `http://localhost:5173`      |
+| `energymix.zone`                  | `ENERGYMIX_ZONE`                       | `Europe/London`                           |
+| `spring.datasource.url` / `username` / `password` | `SPRING_DATASOURCE_URL` / `_USERNAME` / `_PASSWORD` | local PostgreSQL; set the real values (Neon) in the environment |
+| `spring.cache.caffeine.spec`      | `SPRING_CACHE_CAFFEINE_SPEC`           | `maximumSize=100,expireAfterWrite=10m`    |
 
 ## Code layout
 

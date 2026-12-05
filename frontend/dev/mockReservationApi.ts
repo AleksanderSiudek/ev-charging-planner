@@ -1,13 +1,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Plugin } from 'vite';
 
-/**
- * Development-only, in-memory implementation of the chargers/reservations API, so the UI can be used
- * before the real backend exists. Start it with `npm run dev:mock`. It also serves as an executable
- * description of the contract documented in the root README; the real backend must behave the same way.
- *
- * Everything else (/api/energy-mix, /api/charging-window) still goes to the real backend via the Vite proxy.
- */
+// Dev-only in-memory chargers/reservations API (npm run dev:mock). Energy endpoints still go to the real backend.
 
 interface MockCharger {
   id: number;

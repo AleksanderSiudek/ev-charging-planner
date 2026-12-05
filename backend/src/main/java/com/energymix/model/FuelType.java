@@ -26,13 +26,12 @@ public enum FuelType {
         return clean;
     }
 
-    /** Lowercase name used by the Carbon Intensity API and by our own JSON. */
     @JsonValue
     public String apiName() {
         return name().toLowerCase(Locale.ROOT);
     }
 
-    /** A fuel we don't know yet must not break parsing, so it is reported as OTHER. */
+    // unknown fuels become OTHER instead of failing the whole response
     @JsonCreator
     static FuelType fromApiName(String value) {
         for (FuelType fuel : values()) {

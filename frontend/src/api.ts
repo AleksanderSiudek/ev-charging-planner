@@ -7,15 +7,10 @@ import type {
   Reservation,
 } from './types';
 
-// In dev: '' + '/api/...' = '/api/...' → proxied to localhost:8080 (see vite.config.ts)
-// In production: VITE_API_URL = 'https://<backend-host>'
+// empty in dev (Vite proxies /api to :8080), the backend URL in production
 const BASE = import.meta.env.VITE_API_URL ?? '';
 
-/**
- * A failed API call. `status` 0 means the server could not be reached at all.
- * `message` is the backend's (English) text, or empty when the response was not our JSON error body;
- * the UI shows a translated text chosen from `status` and `code` (see describeError).
- */
+// status 0 means the server could not be reached; the UI picks its text from status and code
 export class ApiError extends Error {
   readonly status: number;
   readonly code: string | undefined;

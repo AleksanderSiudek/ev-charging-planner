@@ -46,7 +46,6 @@ public class EnergyService {
         var from = today.atStartOfDay(zone).toInstant();
         var to = today.plusDays(MIX_DAYS).atStartOfDay(zone).toInstant();
 
-        // Group the 30-minute intervals by their date in UK time (TreeMap keeps the days in order).
         Map<LocalDate, List<GenerationPeriod>> periodsByDay = new TreeMap<>();
         for (GenerationPeriod period : client.fetchGeneration(from, to)) {
             var date = period.from().atZone(zone).toLocalDate();
@@ -63,7 +62,6 @@ public class EnergyService {
 
     public ChargingWindowDto findOptimalChargingWindow(int durationHours) {
         var from = nextIntervalStart(clock.instant());
-        // The client returns an unmodifiable list, so copy it before sorting.
         List<GenerationPeriod> periods = new ArrayList<>(client.fetchGeneration(from, from.plus(FORECAST_HORIZON)));
         periods.sort(Comparator.comparing(GenerationPeriod::from));
 
@@ -71,7 +69,7 @@ public class EnergyService {
         int bestStart = -1;
         double bestSum = Double.NEGATIVE_INFINITY;
 
-        // Try every window and keep the one with the most clean energy; ">" means the earliest one wins a tie.
+        // ">" keeps the earliest window when two are equal
         for (int start = 0; start + windowSize <= periods.size(); start++) {
             if (!hasNoGaps(periods, start, windowSize)) {
                 continue;
@@ -125,14 +123,14 @@ public class EnergyService {
         return sum;
     }
 
-    /** The first half-hour boundary at or after the instant, so the best window never starts in the past. */
+    // First half-hour boundary at or after the instant
     private Instant nextIntervalStart(Instant instant) {
         long intervalSeconds = INTERVAL.toSeconds();
         long seconds = instant.getEpochSecond() + (instant.getNano() > 0 ? 1 : 0);
         return Instant.ofEpochSecond(Math.ceilDiv(seconds, intervalSeconds) * intervalSeconds);
     }
 
-    /** A window is only valid if the API returned every interval in it: n intervals must span exactly n * 30 min. */
+    // n intervals must span exactly n * 30 min, otherwise the API skipped one
     private boolean hasNoGaps(List<GenerationPeriod> periods, int start, int windowSize) {
         var windowStart = periods.get(start).from();
         var windowEnd = periods.get(start + windowSize - 1).to();
