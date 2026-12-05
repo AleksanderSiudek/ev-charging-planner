@@ -11,6 +11,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -35,6 +36,21 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return respond(HttpStatus.BAD_GATEWAY, ErrorCode.UPSTREAM_UNAVAILABLE, ex.getMessage());
     }
 
+    @ExceptionHandler(SlotTakenException.class)
+    ResponseEntity<Object> handleSlotTaken(SlotTakenException ex) {
+        return respond(HttpStatus.CONFLICT, ErrorCode.SLOT_TAKEN, ex.getMessage());
+    }
+
+    @ExceptionHandler(ReservationInPastException.class)
+    ResponseEntity<Object> handleReservationInPast(ReservationInPastException ex) {
+        return respond(HttpStatus.BAD_REQUEST, ErrorCode.RESERVATION_IN_PAST, ex.getMessage());
+    }
+
+    @ExceptionHandler(ResourceNotFoundException.class)
+    ResponseEntity<Object> handleResourceNotFound(ResourceNotFoundException ex) {
+        return respond(HttpStatus.NOT_FOUND, ErrorCode.NOT_FOUND, ex.getMessage());
+    }
+
     @ExceptionHandler(Exception.class)
     ResponseEntity<Object> handleUnexpected(Exception ex) {
         log.error("Unhandled exception", ex);
@@ -47,6 +63,15 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         var message = ex.getAllValidationResults().stream()
                 .flatMap(result -> result.getResolvableErrors().stream()
                         .map(error -> result.getMethodParameter().getParameterName() + " " + error.getDefaultMessage()))
+                .collect(Collectors.joining("; "));
+        return respond(HttpStatus.BAD_REQUEST, ErrorCode.INVALID_PARAMETER, message);
+    }
+
+    @Override
+    protected ResponseEntity<Object> handleMethodArgumentNotValid(
+            MethodArgumentNotValidException ex, HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+        var message = ex.getBindingResult().getFieldErrors().stream()
+                .map(error -> error.getField() + " " + error.getDefaultMessage())
                 .collect(Collectors.joining("; "));
         return respond(HttpStatus.BAD_REQUEST, ErrorCode.INVALID_PARAMETER, message);
     }
